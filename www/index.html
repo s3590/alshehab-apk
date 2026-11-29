@@ -1694,7 +1694,7 @@
         <button class="btn btn-outline" style="font-size: 12px; padding: 10px; color: gold; border-color: gold;" onclick="payManager()"><i class="fas fa-crown"></i> تسديد للمدير</button>
     </div>
     <button class="btn btn-outline" style="width: 100%; margin-top: 10px; font-size: 13px; color: #f5af19; border-color: #f5af19;" onclick="viewAgentWallet()"><i class="fas fa-gem"></i> محفظة أرباح الوكيل</button>
-    <button class="btn btn-outline" style="width: 100%; margin-top: 10px; font-size: 13px; color: #00d2ff; border-color: #00d2ff; background: rgba(0, 210, 255, 0.05);" onclick="openAgentPersonalDebtModal()"><i class="fas fa-book-open"></i> دفتر ديوني الشخصية (الطياري)</button>
+    <button id="agent-personal-debt-btn" class="btn btn-outline" style="width: 100%; margin-top: 10px; font-size: 13px; color: #00d2ff; border-color: #00d2ff; background: rgba(0, 210, 255, 0.05);" onclick="openAgentPersonalDebtModal()"><i class="fas fa-book-open"></i> دفتر ديوني الشخصية (الطياري)</button>
 </div>
 
 <!-- ================= 6. قسم الإعدادات ================= -->
@@ -11455,6 +11455,11 @@ subAgentsHub.style.display = (userRole !== 'sub_agent') ? 'block' : 'none';
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
         btnElement.classList.add('active');
+
+        // 🛡️ إعادة فرض صلاحيات المندوب بعد كل تنقّل (يمنع عودة الأزرار المخفية)
+        if (localStorage.getItem('user_role') === 'sub_agent') {
+            applySubAgentPermissions();
+        }
     }
 
     // 🌟 دالة تطبيق الصلاحيات الشاملة للمندوب وحجب الأقسام غير المصرح بها 🌟
@@ -11541,8 +11546,12 @@ function applySubAgentPermissions() {
     setVisible('button[onclick*="addExpense"]', perms.add_expense === true);
     setVisible('button[onclick*="viewAvailableCash"]', perms.view_cash === true);
 
-    // 🚨 7. إخفاء دفتر الديون الشخصية عن المندوب (التعديل الجديد)
+    // 🚨 7. إخفاء دفتر الديون الشخصية عن المندوب نهائياً (بالـ id وبالنص احتياطاً + إغلاق المودال إن كان مفتوحاً)
+    let personalDebtBtn = document.getElementById('agent-personal-debt-btn');
+    if (personalDebtBtn) personalDebtBtn.style.display = 'none';
     setVisible('button[onclick*="openAgentPersonalDebtModal"]', false);
+    let personalDebtModal = document.getElementById('agentPersonalDebtModal');
+    if (personalDebtModal) personalDebtModal.style.display = 'none';
 
     // 8. 🛵 زر الرحلات الميدانية (يظهر للمندوب دائماً)
     let tripsBtn = document.getElementById('sub-agent-trips-btn');
@@ -15142,6 +15151,11 @@ function clearAppBadge() {
     let currentAgentPersonalCustomerDebt = 0;
 
     async function openAgentPersonalDebtModal() {
+        // 🛡️ حارس فولاذي: الدفتر الشخصي للوكيل (وليد) فقط — يُرفض المندوب حتى لو استدعاها برمجياً
+        if (localStorage.getItem('user_role') === 'sub_agent') {
+            showToast("⛔ هذا الدفتر خاص بالوكيل فقط", "warning");
+            return;
+        }
         playSound('click');
         document.getElementById('agentPersonalDebtModal').style.display = 'flex';
         loadAgentPersonalCustomers();
