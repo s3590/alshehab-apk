@@ -11457,120 +11457,121 @@ subAgentsHub.style.display = (userRole !== 'sub_agent') ? 'block' : 'none';
         btnElement.classList.add('active');
     }
 
-// 🌟 دالة تطبيق الصلاحيات الشاملة للمندوب وحجب الأقسام غير المصرح بها 🌟
-    function applySubAgentPermissions() {        
-        let perms = {};
-        let userRole = localStorage.getItem('user_role');
-        try {
-            let token = localStorage.getItem('auth_token');
-            if (token) {
-                let payload = JSON.parse(atob(token.split('.')[1]));
-                perms = payload.perms || {};
-            }
-        } catch(e) {}
-
-        if (userRole !== 'sub_agent') return;
-
-        const setVisible = (selector, isVisible) => {
-            document.querySelectorAll(selector).forEach(el => {
-                if (el) el.style.display = isVisible ? '' : 'none';
-            });
-        };
-
-        // 1. العمى المالي الشامل (إخفاء الأرباح، الكاش، ومبيعات الفترة)
-        if (perms.view_profits !== true) {
-            let profitBoxes = [
-                'agent-cards-cash', 'agent-telecom-cash', 'agent-inventory-value', 
-                'agent-pending-profit', 'agent-live-profit', 'agent-required-remit',
-                'detail-mgr-inv', 'detail-agent-inv', 'detail-mgr-debt', 'detail-agent-debt',
-                'agent-monthly-clients', 'agent-monthly-walkin'
-            ];
-            profitBoxes.forEach(id => {
-                let el = document.getElementById(id);
-                if (el) el.innerHTML = "<span style='font-size:20px; color:#aaa; font-weight:bold;'>***</span>";
-            });
-
-            // إخفاء قسم الأداء الشهري وزر الكروت المباعة
-            let monthlyHeader = document.querySelector('h4 i.fa-calendar-alt')?.parentElement;
-            if (monthlyHeader) monthlyHeader.style.display = 'none';
-            setVisible('button[onclick*="showCategorySalesDetails"]', false);
-            setVisible('button[onclick*="viewAgentWallet"]', false);
-            setVisible('button[onclick*="payManager"]', false);
-
-            // 🔒 إلغاء تأثير القلب (Flip) لكي لا يرى التفاصيل عند لمس المربع
-            document.querySelectorAll('.flip-container').forEach(c => {
-                c.style.pointerEvents = 'none';
-            });
+    // 🌟 دالة تطبيق الصلاحيات الشاملة للمندوب وحجب الأقسام غير المصرح بها 🌟
+function applySubAgentPermissions() {
+    let perms = {};
+    let userRole = localStorage.getItem('user_role');
+    try {
+        let token = localStorage.getItem('auth_token');
+        if (token) {
+            let payload = JSON.parse(atob(token.split('.')[1]));
+            perms = payload.perms || {};
         }
+    } catch(e) {}
 
-        // 2. إخفاء ديون السوق وكاش البقالات
-        if (perms.view_debt !== true) {
-            let el = document.getElementById('agent-market-debt');
+    if (userRole !== 'sub_agent') return;
+
+    const setVisible = (selector, isVisible) => {
+        document.querySelectorAll(selector).forEach(el => {
+            if (el) el.style.display = isVisible ? '' : 'none';
+        });
+    };
+
+    // 1. العمى المالي الشامل (إخفاء الأرباح، الكاش، ومبيعات الفترة)
+    if (perms.view_profits !== true) {
+        let profitBoxes = [
+            'agent-cards-cash', 'agent-telecom-cash', 'agent-inventory-value',
+            'agent-pending-profit', 'agent-live-profit', 'agent-required-remit',
+            'detail-mgr-inv', 'detail-agent-inv', 'detail-mgr-debt', 'detail-agent-debt',
+            'agent-monthly-clients', 'agent-monthly-walkin'
+        ];
+        profitBoxes.forEach(id => {
+            let el = document.getElementById(id);
             if (el) el.innerHTML = "<span style='font-size:20px; color:#aaa; font-weight:bold;'>***</span>";
-            let readyCash = document.getElementById('agent-ready-cash');
-            if (readyCash) {
-                readyCash.innerHTML = "<span style='font-size:20px; color:#38ef7d; font-weight:bold;'>***</span>";
-                readyCash.parentElement.onclick = () => showToast("⛔ غير مصرح لك بعرض تفاصيل كاش البقالات.", "warning");
-            }
-        }
+        });
+        
+        // إخفاء قسم الأداء الشهري وزر الكروت المباعة
+        let monthlyHeader = document.querySelector('h4 i.fa-calendar-alt')?.parentElement;
+        if (monthlyHeader) monthlyHeader.style.display = 'none';
+        setVisible('button[onclick*="showCategorySalesDetails"]', false);
+        setVisible('button[onclick*="viewAgentWallet"]', false);
+        setVisible('button[onclick*="payManager"]', false);
+        
+        // 🔒 إلغاء تأثير القلب (Flip) لكي لا يرى التفاصيل عند لمس المربع
+        document.querySelectorAll('.flip-container').forEach(c => {
+            c.style.pointerEvents = 'none';
+        });
+    }
 
-        // 3. قسم الخدمات الإلكترونية (شحن فوري وباقات)
-        setVisible('button[onclick*="telecomApp.showDashboard"]', perms.telecom === true);
-
-        // 4. العمليات الميدانية
-        setVisible('button[onclick*="agent-give-screen"]', perms.cards_sell !== false);
-        setVisible('button[onclick*="agentQuickSale"]', perms.quick_sale === true); // إجبار النظام على إخفاء الزر ما لم تكن الصلاحية محددة بـ true
-        setVisible('button[onclick*="startTransferWizard"]', perms.transfer === true);
-        setVisible('button[onclick*="startReturnWizard"]', perms.returns === true);
-        setVisible('button[onclick*="viewSupportTickets"]', perms.returns === true);
-        setVisible('button[onclick*="startAiDailyEntry"]', false); // إدخال بالصورة مخفي دائماً للمندوب
-        setVisible('button[onclick*="agentReceiveCards"], button[onclick*="agentReceiveECards"]', perms.receive_shipment === true);
-        setVisible('button[onclick*="viewPendingOrders"]', perms.pending_orders === true);
-        setVisible('button[onclick*="agentGhostMode"]', perms.ghost_mode === true);
-
-        // 5. شريط التنقل السفلي
-        let navItems = document.querySelectorAll('#agent-bottom-nav .nav-item');
-        if (navItems.length >= 5) {
-            navItems[2].style.display = (perms.collect_debt || perms.add_expense || perms.view_cash) ? '' : 'none'; // المالية
-            navItems[3].style.display = perms.reports ? '' : 'none'; // التقارير
-            navItems[4].style.display = 'none'; // الإعدادات مخفية دائماً عن المندوب
-        }
-
-        // 6. أزرار قسم المالية
-        setVisible('button[onclick*="collectDebt"]', perms.collect_debt !== false);
-        setVisible('button[onclick*="addExpense"]', perms.add_expense === true);
-        setVisible('button[onclick*="viewAvailableCash"]', perms.view_cash === true);
-
-        // 7. 🛵 زر الرحلات الميدانية (يظهر للمندوب دائماً)
-        let tripsBtn = document.getElementById('sub-agent-trips-btn');
-        if (tripsBtn) tripsBtn.style.display = 'flex';
-
-// 🛵 إخفاء مركز إدارة المناديب بالكامل عن المندوب
-let subAgentsHub = document.getElementById('sub-agents-hub');
-if (subAgentsHub) subAgentsHub.style.display = 'none';
-
-        // 8. 🛵 الصلاحيات الجديدة للمندوب
-        // فتح رحلة بنفسه
-        let createTripBtn = document.getElementById('sub-agent-create-trip-btn');
-        if (createTripBtn) {
-            createTripBtn.style.display = perms.create_trips_self === true ? 'flex' : 'none';
-        }
-
-        // عرض كل البقالات
-        let allClientsBtn = document.getElementById('sub-agent-all-clients-btn');
-        if (allClientsBtn) {
-            allClientsBtn.style.display = perms.view_all_clients === true ? 'flex' : 'none';
-        }
-
-        // عرض تفاصيل الديون
-        if (perms.view_all_debts !== true) {
-            let debtsBtn = document.getElementById('sub-agent-all-debts-btn');
-            if (debtsBtn) debtsBtn.style.display = 'none';
-        } else {
-            let debtsBtn = document.getElementById('sub-agent-all-debts-btn');
-            if (debtsBtn) debtsBtn.style.display = 'flex';
+    // 2. إخفاء ديون السوق وكاش البقالات
+    if (perms.view_debt !== true) {
+        let el = document.getElementById('agent-market-debt');
+        if (el) el.innerHTML = "<span style='font-size:20px; color:#aaa; font-weight:bold;'>***</span>";
+        let readyCash = document.getElementById('agent-ready-cash');
+        if (readyCash) {
+            readyCash.innerHTML = "<span style='font-size:20px; color:#38ef7d; font-weight:bold;'>***</span>";
+            readyCash.parentElement.onclick = () => showToast("⛔ غير مصرح لك بعرض تفاصيل كاش البقالات", "warning");
         }
     }
+
+    // 3. قسم الخدمات الإلكترونية (شحن فوري وباقات)
+    setVisible('button[onclick*="telecomApp.showDashboard"]', perms.telecom === true);
+
+    // 4. العمليات الميدانية
+    setVisible('button[onclick*="agent-give-screen"]', perms.cards_sell !== false);
+    setVisible('button[onclick*="agentQuickSale"]', perms.quick_sale === true); 
+    setVisible('button[onclick*="startTransferWizard"]', perms.transfer === true);
+    setVisible('button[onclick*="startReturnWizard"]', perms.returns === true);
+    setVisible('button[onclick*="viewSupportTickets"]', perms.returns === true);
+    setVisible('button[onclick*="startAiDailyEntry"]', false); 
+    setVisible('button[onclick*="agentReceiveCards"], button[onclick*="agentReceiveECards"]', perms.receive_shipment === true);
+    setVisible('button[onclick*="viewPendingOrders"]', perms.pending_orders === true);
+    setVisible('button[onclick*="agentGhostMode"]', perms.ghost_mode === true);
+
+    // 5. شريط التنقل السفلي
+    let navItems = document.querySelectorAll('#agent-bottom-nav .nav-item');
+    if (navItems.length >= 5) {
+        navItems[2].style.display = (perms.collect_debt || perms.add_expense || perms.view_cash) ? '' : 'none'; // المالية
+        navItems[3].style.display = perms.reports ? '' : 'none'; // التقارير
+        navItems[4].style.display = 'none'; // الإعدادات مخفية دائماً عن المندوب
+    }
+
+    // 6. أزرار قسم المالية
+    setVisible('button[onclick*="collectDebt"]', perms.collect_debt !== false);
+    setVisible('button[onclick*="addExpense"]', perms.add_expense === true);
+    setVisible('button[onclick*="viewAvailableCash"]', perms.view_cash === true);
+
+    // 🚨 7. إخفاء دفتر الديون الشخصية عن المندوب (التعديل الجديد)
+    setVisible('button[onclick*="openAgentPersonalDebtModal"]', false);
+
+    // 8. 🛵 زر الرحلات الميدانية (يظهر للمندوب دائماً)
+    let tripsBtn = document.getElementById('sub-agent-trips-btn');
+    if (tripsBtn) tripsBtn.style.display = 'flex';
+    
+    // 🛵 إخفاء مركز إدارة المناديب بالكامل عن المندوب
+    let subAgentsHub = document.getElementById('sub-agents-hub');
+    if (subAgentsHub) subAgentsHub.style.display = 'none';
+
+    // 9. 🛵 الصلاحيات الجديدة للمندوب
+    // فتح رحلة بنفسه
+    let createTripBtn = document.getElementById('sub-agent-create-trip-btn');
+    if (createTripBtn) {
+        createTripBtn.style.display = perms.create_trips_self === true ? 'flex' : 'none';
+    }
+    // عرض كل البقالات
+    let allClientsBtn = document.getElementById('sub-agent-all-clients-btn');
+    if (allClientsBtn) {
+        allClientsBtn.style.display = perms.view_all_clients === true ? 'flex' : 'none';
+    }
+    // عرض تفاصيل الديون
+    if (perms.view_all_debts !== true) {
+        let debtsBtn = document.getElementById('sub-agent-all-debts-btn');
+        if (debtsBtn) debtsBtn.style.display = 'none';
+    } else {
+        let debtsBtn = document.getElementById('sub-agent-all-debts-btn');
+        if (debtsBtn) debtsBtn.style.display = 'flex';
+    }
+}
 
 // =====================================================================
 // دالة النزول الميداني والجرد والتسليم للبقالة (مطابقة 100% لبوت التليجرام)
