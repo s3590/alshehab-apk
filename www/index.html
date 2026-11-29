@@ -11273,6 +11273,55 @@ async function subAgentEnterCardsReturned(tripId) {
     } catch (e) { console.error(e); showToast("خطأ في الاتصال", "error"); }
 }
 
+// دالة مساعدة لحفظ عمليات الرحلات في طابور الأوفلاين
+async function saveTripToOfflineQueue(tripId, field, payload) {
+    let queue = await localforage.getItem('offline_trip_queue') || [];
+    queue.push({
+        type: 'trip_update',
+        trip_id: tripId,
+        field: field,
+        payload: payload,
+        timestamp: Date.now(),
+        synced: false
+    });
+    await localforage.setItem('offline_trip_queue', queue);
+    updateOfflineBar(); // تحديث شريط الحالة
+}
+
+// دالة مزامنة طابور الرحلات
+async function syncTripQueue() {
+    let queue = await localforage.getItem('offline_trip_queue') || [];
+    if (queue.length === 0) return;
+    
+    showToast("⏳ جاري مزامنة بيانات الرحلات...", "warning");
+    let failedItems = [];
+    
+    for (let item of queue) {
+        try {
+            let fd = new FormData();
+            fd.append('trip_id', item.trip_id);
+            fd.append('field', item.field);
+            fd.append('payload', JSON.stringify(item.payload));
+            
+            let res = await safeFetch('/api/trips/update', fd);
+            if (res.status !== 'success') throw new Error(res.message);
+            
+        } catch (e) {
+            failedItems.push(item); // إذا فشل، نحتفظ به للمحاولة لاحقاً
+        }
+    }
+    
+    // حفظ العناصر التي فشلت فقط
+    await localforage.setItem('offline_trip_queue', failedItems);
+    if (failedItems.length === 0) {
+        showToast("✅ تمت مزامنة جميع بيانات الرحلات!", "success");
+    } else {
+        showToast(`⚠️ فشلت مزامنة ${failedItems.length} عملية.`, "error");
+    }
+    updateOfflineBar();
+}
+
+// تعديل دالة إدخال الكاش لتعمل أوفلاين
 async function subAgentEnterCashCollected(tripId) {
     document.getElementById('smart-dialog-overlay').style.display = 'none';
     playSound('click');
@@ -11283,6 +11332,13 @@ async function subAgentEnterCashCollected(tripId) {
     });
     if (!amount || parseFloat(amount) < 0) return;
     
+    // التحقق من الاتصال
+    if (!navigator.onLine) {
+        await saveTripToOfflineQueue(tripId, 'cash_collected', { amount: parseFloat(amount) });
+        showToast("💾 تم الحفظ محلياً (أوفلاين). سيتم الرفع عند عودة النت.", "warning");
+        return;
+    }
+
     showToast("⏳ جاري الحفظ...", "warning");
     let fd = new FormData();
     fd.append('trip_id', tripId); fd.append('field', 'cash_collected'); fd.append('payload', JSON.stringify({ amount: parseFloat(amount) }));
@@ -11290,8 +11346,15 @@ async function subAgentEnterCashCollected(tripId) {
     if (res.status === 'success') {
         playSound('success'); showToast("✅ تم حفظ الكاش المحصّل", "success");
         setTimeout(() => viewSubAgentTrip(tripId), 1000);
-    } else { showToast(res.message, 'error'); }
+    } else { 
+        // إذا فشل الاتصال رغم وجود نت، نحفظ في الطابور
+        await saveTripToOfflineQueue(tripId, 'cash_collected', { amount: parseFloat(amount) });
+        showToast("⚠️ فشل الاتصال، تم الحفظ محلياً.", "warning"); 
+    }
 }
+
+// تشغيل المزامنة عند عودة النت
+window.addEventListener('online', syncTripQueue);
 
 async function subAgentEnterCashDelivered(tripId) {
     document.getElementById('smart-dialog-overlay').style.display = 'none';
@@ -16382,6 +16445,94 @@ async function emergencyStopAgent(agentId, agentName) {
     }
 }
 
+// ================= دوال تأكيد استلام كاش الرحلات =================
+
+async function openPendingConfirmations() {
+    playSound('click');
+    showToast("⏳ جاري جلب الرحلات المعلقة...", "warning");
+    
+    try {
+        let res = await safeGet('/api/trips/pending-confirm');
+        let data = await res.json();
+        
+        if (data.status !== 'success') return showToast(data.message, "error");
+        
+        let html = `<div style="max-height: 400px; overflow-y: auto; text-align: right;">`;
+        
+        if (data.trips.length === 0) {
+            html += `<div style="text-align:center; color:#aaa; padding:20px;">✅ لا توجد رحلات بانتظار التأكيد.</div>`;
+        } else {
+            data.trips.forEach(trip => {
+                html += `
+                <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid #f5af19; border-radius: 12px; padding: 15px; margin-bottom: 10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <strong style="color:#00d2ff; font-size:14px;">🛵 ${trip.agent_name}</strong>
+                        <span style="font-size:11px; color:#aaa;">${trip.date}</span>
+                    </div>
+                    <div style="margin-bottom:10px;">
+                        <span style="color:#ccc; font-size:12px;">المبلغ المبلغ عنه:</span> 
+                        <strong style="color:#fff;">${fmtNum(trip.amount)} ريال</strong>
+                    </div>
+                    ${trip.notes ? `<div style="font-size:11px; color:#888; margin-bottom:8px;">📝 ${escapeHTML(trip.notes)}</div>` : ''}
+                    
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <input type="number" id="confirm-amount-${trip.id}" value="${trip.amount}" 
+                               style="flex:1; background:rgba(0,0,0,0.3); border:1px solid #38ef7d; color:#fff; padding:8px; border-radius:8px; text-align:center;">
+                        <button class="btn-small" style="background:#38ef7d; color:#000; padding:8px 15px;" 
+                                onclick="confirmTripCash(${trip.id})">
+                            <i class="fas fa-check"></i> تأكيد الاستلام
+                        </button>
+                    </div>
+                </div>`;
+            });
+        }
+        html += `</div>`;
+        
+        smartDialog({
+            type: 'alert',
+            title: '📥 تأكيد استلام كاش المناديب',
+            message: html,
+            icon: 'fa-hand-holding-usd',
+            color: '#f5af19'
+        });
+        
+    } catch (e) {
+        showToast("خطأ في الاتصال", "error");
+    }
+}
+
+async function confirmTripCash(tripId) {
+    let input = document.getElementById(`confirm-amount-${tripId}`);
+    let amount = input ? input.value : 0;
+    
+    let confirm = await smartDialog({
+        type: 'confirm',
+        title: 'تأكيد نهائي',
+        message: `هل أنت متأكد من استلام مبلغ <b>${amount} ريال</b>؟<br>هذا الإجراء سيغلق الرحلة مالياً ولا يمكن التراجع عنه بسهولة.`,
+        icon: 'fa-question-circle',
+        color: '#f5af19'
+    });
+    
+    if (!confirm) return;
+    
+    showToast("⏳ جاري التأكيد...", "warning");
+    
+    let fd = new FormData();
+    fd.append('trip_id', tripId);
+    fd.append('actual_amount', amount);
+    
+    let res = await safeFetch('/api/trips/confirm-cash', fd);
+    
+    if (res.status === 'success') {
+        playSound('success');
+        showToast("✅ تم تأكيد الاستلام بنجاح!", "success");
+        // إغلاق النافذة وتحديث القائمة
+        document.getElementById('smart-dialog-overlay').style.display = 'none';
+        setTimeout(openPendingConfirmations, 500); 
+    } else {
+        showToast(res.message || "حدث خطأ", "error");
+    }
+}
 </script>
 </body>
 </html>
