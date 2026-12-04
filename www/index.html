@@ -8195,11 +8195,11 @@ async function viewTripDetails(tripId) {
         
         // تنسيق الكروت المستلمة
         let cardsTakenHtml = Object.keys(trip.total_cards_taken || {}).length > 0
-            ? Object.entries(trip.total_cards_taken).map(([k,v]) => `▪️ ${k}: ${v}`).join('  ')
+            ? Object.entries(trip.total_cards_taken).map(([k, v]) => `▪️ ${k}: ${v}`).join('  ')
             : '<span style="color:#888;">لم يسجل بعد</span>';
         
         let cardsReturnedHtml = Object.keys(trip.total_cards_returned || {}).length > 0
-            ? Object.entries(trip.total_cards_returned).map(([k,v]) => `▪️ ${k}: ${v}`).join('  ')
+            ? Object.entries(trip.total_cards_returned).map(([k, v]) => `▪️ ${k}: ${v}`).join('  ')
             : '<span style="color:#888;">لم يسجل بعد</span>';
         
         let html = `
@@ -8254,17 +8254,26 @@ async function viewTripDetails(tripId) {
                 <div style="color: #00d2ff; font-weight: bold; margin-bottom: 6px;">🔢 العمليات (${trip.transactions.length}):</div>
                 <div style="max-height: 150px; overflow-y: auto; background: rgba(0,0,0,0.3); padding: 6px; border-radius: 6px;">
                     ${trip.transactions.length === 0 ? '<div style="color: #888; text-align: center; padding: 10px;">لا توجد عمليات مسجلة</div>' : 
-                      trip.transactions.map(t => `<div style="color:#ccc; font-size:11px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
-                          <strong style="color:#00d2ff;">${escapeHTML(t.type)}</strong> • ${t.amount} ر.ي
-                      </div>`).join('')}
+                      trip.transactions.map(t => `
+                          <div style="color:#ccc; font-size:11px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
+                              <strong style="color:#00d2ff;">${escapeHTML(t.type)}</strong> • ${t.amount} ر.ي
+                          </div>`).join('')}
                 </div>
             </div>
             
+            <!-- 🆕 زر الإلغاء للوكيل (يظهر فقط إذا كانت الرحلة لم تكتمل بعد) -->
+            ${(trip.status === 'pending' || trip.status === 'in_progress') ? `
+            <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,71,87,0.3);">
+                <button class="btn btn-danger" style="width: 100%; padding: 10px; font-weight: bold;" onclick="cancelTrip(${trip.id}, 'agent')">
+                    <i class="fas fa-times-circle"></i> ❌ إلغاء الرحلة
+                </button>
+            </div>` : ''}
+
             <button class="btn btn-dark" style="width: 100%; margin-top: 10px;" onclick="openTripsManager()">
                 <i class="fas fa-arrow-right"></i> رجوع للرحلات
             </button>
         </div>`;
-        
+
         smartDialog({
             type: 'alert',
             title: `🛵 تفاصيل الرحلة #${tripId}`,
@@ -8272,6 +8281,7 @@ async function viewTripDetails(tripId) {
             icon: 'fa-route',
             color: statusInfo.color
         });
+        
     } catch (e) {
         console.error(e);
         showToast("خطأ في الاتصال", "error");
@@ -8306,59 +8316,186 @@ function renderSubAgentsListDialog() {
     let subs = window.currentSubAgentsList || [];
     let html = `<div style="max-height: 380px; overflow-y: auto; text-align: right; padding-left: 4px;">`;
     
+    // تقسيم المناديب إلى 3 فئات
+    let activeSubs = subs.filter(s => !s.account_status || s.account_status === 'active');
+    let suspendedSubs = subs.filter(s => s.account_status === 'suspended');
+    let deletedSubs = subs.filter(s => s.account_status === 'deleted');
+
+    // 1. عرض المناديب النشطين
+    if (activeSubs.length > 0) {
+        html += `<h4 style="color:#38ef7d; margin:10px 0 8px 0; border-bottom:1px solid rgba(56,239,125,0.3); padding-bottom:5px;">
+                    <i class="fas fa-check-circle"></i> مناديب نشطين (${activeSubs.length})
+                 </h4>`;
+        activeSubs.forEach(s => { html += renderAgentCard(s, 'active'); });
+    }
+
+    // 2. عرض المناديب الموقوفين مؤقتاً
+    if (suspendedSubs.length > 0) {
+        html += `<h4 style="color:#f5af19; margin:15px 0 8px 0; border-bottom:1px solid rgba(245,175,25,0.3); padding-bottom:5px;">
+                    <i class="fas fa-pause-circle"></i> مناديب موقوفين مؤقتاً (${suspendedSubs.length})
+                 </h4>`;
+        suspendedSubs.forEach(s => { html += renderAgentCard(s, 'suspended'); });
+    }
+
+    // 3. عرض المناديب المحذوفين
+    if (deletedSubs.length > 0) {
+        html += `<h4 style="color:#ff4757; margin:15px 0 8px 0; border-bottom:1px solid rgba(255,71,87,0.3); padding-bottom:5px;">
+                    <i class="fas fa-trash"></i> مناديب محذوفين (${deletedSubs.length})
+                 </h4>`;
+        deletedSubs.forEach(s => { html += renderAgentCard(s, 'deleted'); });
+    }
+    
     if (subs.length === 0) {
         html += `<div style="text-align:center; color:#aaa; padding:25px 10px; line-height: 1.6;">
                     <i class="fas fa-user-friends" style="font-size: 32px; color: #555; margin-bottom: 10px; display:block;"></i>
-                    لا يوجد مناديب مسجلين حالياً.<br>اضغط على زر (إضافة مندوب جديد) بالأسفل لتحديد الصلاحيات.
+                    لا يوجد مناديب مسجلين حالياً.<br>اضغط على زر (إضافة مندوب جديد) بالأسفل.
                  </div>`;
-    } else {
-        subs.forEach(s => {
-            let perms = typeof s.permissions === 'string' ? JSON.parse(s.permissions || '{}') : (s.permissions || {});
-            let activeCount = Object.values(perms).filter(Boolean).length;
-            let totalCount = ALL_SUB_AGENT_PERMISSIONS.length;
-            let isFullProxy = activeCount >= totalCount;
-            let sName = s.name ? String(s.name) : 'مندوب';
-            
-            html += `
-            <div style="background: rgba(15, 23, 42, 0.9); padding: 14px; border-radius: 12px; margin-bottom: 12px; border: 1px solid #f5af19; box-shadow: 0 4px 12px rgba(0,0,0,0.4);">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
-                    <div>
-                        <strong style="color:#00d2ff; font-size:15px;">🛵 ${window.escapeHtml(sName)}</strong>
-                        ${isFullProxy ? '<span style="background:gold; color:#000; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:6px; margin-right:6px;">وكيل كامل 👑</span>' : ''}
-                    </div>
-                    <div style="display:flex; gap:6px;">
-                        <button class="btn-small" style="background:#00d2ff; color:#000; font-weight:bold; padding:4px 8px;" onclick="openSubAgentForm(${s.user_id})">
-                            <i class="fas fa-edit"></i> تعديل
-                        </button>
-                        <button class="btn-small" style="background:#ff4757; color:#fff; padding:4px 8px;" onclick="deleteSubAgent(${s.user_id}, '${escapeJS(sName)}')">
-                            <i class="fas fa-trash"></i> إيقاف
-                        </button>
-                        <button class="btn-small" style="background:#ffa502; color:#000; font-weight:bold; padding:4px 8px;" onclick="showActivityReport(${s.user_id})">
-                            <i class="fas fa-chart-line"></i> النشاط
-                        </button>
-                    </div>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#aaa; margin-bottom:4px;">
-                    <span>🆔 رقم الدخول: <b style="color:#38ef7d; font-size:14px; letter-spacing:1px;">${s.user_id}</b></span>
-                    <span style="color:#f5af19;">⚡ الصلاحيات: <b>${activeCount} من ${totalCount}</b></span>
-                </div>
-                ${s.device_id ? '<div style="font-size:10px; color:#888;">📱 مربوط بجهاز المندوب</div>' : '<div style="font-size:10px; color:#38ef7d;">🔓 بانتظار تسجيل الدخول الأول</div>'}
-            </div>`;
-        });
     }
     
     html += `</div>`;
     html += `<button class="btn btn-retail" style="width: 100%; margin-top: 15px; font-weight:bold; font-size:14px;" onclick="openSubAgentForm(null)">
-                <i class="fas fa-user-plus"></i> إضافة مندوب جديد (تحديد الصلاحيات)
+                <i class="fas fa-user-plus"></i> إضافة مندوب جديد
              </button>`;
       
     smartDialog({
         type: 'alert',
-        title: '🛵 إدارة المناديب والوكلاء الفرعيين',
+        title: '🛵 إدارة المناديب',
         message: html,
         icon: 'fa-users-cog',
         color: '#f5af19'
     });
+}
+
+function renderAgentCard(s, status) {
+    let perms = typeof s.permissions === 'string' ? JSON.parse(s.permissions || '{}') : (s.permissions || {});
+    let activeCount = Object.values(perms).filter(Boolean).length;
+    let totalCount = ALL_SUB_AGENT_PERMISSIONS.length;
+    let isFullProxy = activeCount >= totalCount;
+    let sName = s.name ? String(s.name) : 'مندوب';
+    
+    let borderColor, statusBadge, statusColor, actionsHtml;
+    
+    if (status === 'active') {
+        borderColor = '#00d2ff';
+        statusColor = '#38ef7d';
+        actionsHtml = `
+            <button class="btn-small" style="background:#00d2ff; color:#000; font-weight:bold; padding:4px 8px;" onclick="openSubAgentForm(${s.user_id})">
+                <i class="fas fa-edit"></i> تعديل
+            </button>
+            <button class="btn-small" style="background:#f5af19; color:#000; font-weight:bold; padding:4px 8px;" onclick="suspendSubAgent(${s.user_id}, '${escapeJS(sName)}')">
+                <i class="fas fa-pause"></i> إيقاف مؤقت
+            </button>
+            <button class="btn-small" style="background:#ffa502; color:#000; font-weight:bold; padding:4px 8px;" onclick="showActivityReport(${s.user_id})">
+                <i class="fas fa-chart-line"></i> النشاط
+            </button>
+            <button class="btn-small" style="background:#ff4757; color:#fff; padding:4px 8px;" onclick="deleteSubAgent(${s.user_id}, '${escapeJS(sName)}')">
+                <i class="fas fa-trash"></i> حذف نهائي
+            </button>`;
+    } else if (status === 'suspended') {
+        borderColor = '#f5af19';
+        statusColor = '#f5af19';
+        statusBadge = `<span style="background:#f5af19; color:#000; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:6px; margin-right:6px;">⏸️ موقوف</span>`;
+        actionsHtml = `
+            <button class="btn-small" style="background:#38ef7d; color:#000; font-weight:bold; padding:4px 8px;" onclick="reactivateSubAgent(${s.user_id}, '${escapeJS(sName)}')">
+                <i class="fas fa-play"></i> إعادة تفعيل
+            </button>
+            <button class="btn-small" style="background:#ff4757; color:#fff; padding:4px 8px;" onclick="deleteSubAgent(${s.user_id}, '${escapeJS(sName)}')">
+                <i class="fas fa-trash"></i> حذف نهائي
+            </button>`;
+    } else { // deleted
+        borderColor = '#555';
+        statusColor = '#888';
+        statusBadge = `<span style="background:#555; color:#fff; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:6px; margin-right:6px;">🗑️ محذوف</span>`;
+        actionsHtml = `<div style="color:#888; font-size:11px; text-align:center; width:100%;">تم الحذف نهائياً - لا يمكن استعادته</div>`;
+    }
+    
+    return `
+    <div style="background: rgba(15, 23, 42, 0.9); padding: 14px; border-radius: 12px; margin-bottom: 12px; border: 1px solid ${borderColor}; box-shadow: 0 4px 12px rgba(0,0,0,0.4); opacity: ${status === 'deleted' ? '0.6' : '1'};">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+            <div>
+                <strong style="color:${statusColor}; font-size:15px;">🛵 ${window.escapeHtml(sName)}</strong>
+                ${statusBadge}
+                ${isFullProxy && status === 'active' ? '<span style="background:gold; color:#000; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:6px; margin-right:6px;">وكيل كامل 👑</span>' : ''}
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#aaa; margin-bottom:4px;">
+            <span>🆔 رقم الدخول: <b style="color:#38ef7d; font-size:14px; letter-spacing:1px;">${s.user_id}</b></span>
+            ${status === 'active' ? `<span style="color:#f5af19;">⚡ الصلاحيات: <b>${activeCount} من ${totalCount}</b></span>` : ''}
+        </div>
+        ${s.device_id && status === 'active' ? '<div style="font-size:10px; color:#38ef7d;">📱 مربوط بجهاز المندوب</div>' : (status === 'active' ? '<div style="font-size:10px; color:#888;">🔓 بانتظار تسجيل الدخول الأول</div>' : '')}
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+            ${actionsHtml}
+        </div>
+    </div>`;
+}
+
+// ================= دوال الإدارة الجديدة =================
+
+// 1. إيقاف مؤقت
+async function suspendSubAgent(subId, name) {
+    document.getElementById('smart-dialog-overlay').style.display = 'none';
+    let reason = await smartDialog({
+        type: 'prompt',
+        title: '⏸️ إيقاف مؤقت',
+        message: `أنت على وشك إيقاف المندوب (<b>${name}</b>) مؤقتاً.<br>
+        <small style="color:#f5af19;">• سيتم إلغاء كل رحلاته النشطة تلقائياً لمنع التنبيهات</small><br>
+        <small style="color:#38ef7d;">• يمكن إعادة تفعيله لاحقاً من نفس القائمة</small><br><br>
+        <b>اكتب سبب الإيقاف:</b>`,
+        icon: 'fa-pause-circle',
+        color: '#f5af19',
+        inputType: 'text',
+        placeholder: 'مثال: إجازة / مخالفة / اختبار النظام...'
+    });
+    if (!reason) return;
+    
+    showToast("⏳ جاري الإيقاف...", "warning");
+    try {
+        let fd = new FormData();
+        fd.append('action', 'suspend');
+        fd.append('sub_id', subId);
+        fd.append('reason', reason);
+        let data = await safeFetch('/api/manage_sub_agents', fd);
+        if (data && data.status === 'success') {
+            playSound('success');
+            smartDialog({ type: 'alert', title: '✅ تم الإيقاف', message: data.message, icon: 'fa-pause-circle', color: '#f5af19' });
+            setTimeout(openSubAgentManagement, 1500);
+        } else {
+            showToast((data && data.message) || "فشل الإيقاف", "error");
+        }
+    } catch (e) {
+        showToast("خطأ في الاتصال", "error");
+    }
+}
+
+// 2. إعادة تفعيل
+async function reactivateSubAgent(subId, name) {
+    let confirm = await smartDialog({
+        type: 'confirm',
+        title: '✅ إعادة التفعيل',
+        message: `هل تريد إعادة تفعيل المندوب (<b>${name}</b>)؟<br>
+        <small style="color:#38ef7d;">سيمكنه من الدخول للنظام وفتح رحلات جديدة.</small>`,
+        icon: 'fa-play-circle',
+        color: '#38ef7d'
+    });
+    if (!confirm) return;
+    
+    document.getElementById('smart-dialog-overlay').style.display = 'none';
+    showToast("⏳ جاري إعادة التفعيل...", "warning");
+    try {
+        let fd = new FormData();
+        fd.append('action', 'reactivate');
+        fd.append('sub_id', subId);
+        let data = await safeFetch('/api/manage_sub_agents', fd);
+        if (data && data.status === 'success') {
+            playSound('success');
+            smartDialog({ type: 'alert', title: '✅ تم إعادة التفعيل', message: data.message, icon: 'fa-check-circle', color: '#38ef7d' });
+            setTimeout(openSubAgentManagement, 1500);
+        } else {
+            showToast((data && data.message) || "فشل إعادة التفعيل", "error");
+        }
+    } catch (e) {
+        showToast("خطأ في الاتصال", "error");
+    }
 }
 
     // 🌟 دالة اختيار فترة التقرير للمندوب
@@ -8657,38 +8794,41 @@ function renderSubAgentsListDialog() {
     }
 
     // 4. إيقاف / حذف المندوب
-    async function deleteSubAgent(subId, name) {
-        let confirm = await smartDialog({
-            type: 'confirm',
-            title: 'إيقاف المندوب',
-            message: `هل أنت متأكد من إيقاف المندوب (${name})؟\nلن يتمكن من الدخول للنظام، وستبقى سجلاته المالية محفوظة بأمان.`,
-            icon: 'fa-user-slash',
-            color: '#ff4757'
-        });
-        
-        if (!confirm) return;
-        document.getElementById('smart-dialog-overlay').style.display = 'none';
-        showToast("⏳ جاري الإيقاف...", "warning");
-        
-        try {
-            let fd = new FormData();
-            fd.append('action', 'delete');
-            fd.append('sub_id', subId);
-            let data = await safeFetch('/api/manage_sub_agents', fd);
-            if (data && data.status === 'success') {
-                playSound('success');
-                showToast(data.message, "success");
-                setTimeout(openSubAgentManagement, 1000);
-            } else {
-                showToast((data && data.message) ? data.message : "فشل الإيقاف", "error");
-            }
-        } catch (e) {
-            showToast("خطأ في الاتصال", "error");
+async function deleteSubAgent(subId, name) {
+    let confirm = await smartDialog({
+        type: 'confirm',
+        title: '🗑️ حذف نهائي',
+        message: `هل أنت متأكد من حذف المندوب (<b style="color:#ff4757;">${name}</b>) <b>نهائياً</b>؟<br><br>
+        <small style="color:#ff4757;">⚠️ سيتم:</small><br>
+        <small>• إلغاء كل رحلاته النشطة فوراً (لإيقاف التنبيهات)</small><br>
+        <small>• مسح كلمة المرور ومنع الدخول نهائياً</small><br><br>
+        <small style="color:#f5af19;">💡 إذا كنت تريد إيقافه مؤقتاً فقط، استخدم زر (إيقاف مؤقت)</small>`,
+        icon: 'fa-trash-alt',
+        color: '#ff4757'
+    });
+    if (!confirm) return;
+    
+    document.getElementById('smart-dialog-overlay').style.display = 'none';
+    showToast("⏳ جاري الحذف...", "warning");
+    try {
+        let fd = new FormData();
+        fd.append('action', 'delete');
+        fd.append('sub_id', subId);
+        let data = await safeFetch('/api/manage_sub_agents', fd);
+        if (data && data.status === 'success') {
+            playSound('success');
+            showToast(data.message, "success");
+            setTimeout(openSubAgentManagement, 1000);
+        } else {
+            showToast((data && data.message) || "فشل الحذف", "error");
         }
+    } catch (e) {
+        showToast("خطأ في الاتصال", "error");
     }
+}
 
         // ================= دالة التفعيل واستعادة كلمة المرور عبر الواتساب =================
-    async function activateOrRecoverAccount() {
+async function activateOrRecoverAccount() {
     let choice = await smartSelect("تفعيل الحساب / استعادة الرمز", [
         { value: 'code',    text: '🔑 عندي كود تفعيل من الوكيل',      icon: 'fa-key',         color: '#38ef7d' },
         { value: 'request', text: '📨 طلب كود تفعيل جديد',            icon: 'fa-paper-plane', color: '#00d2ff' },
@@ -11069,11 +11209,11 @@ async function viewSubAgentTrip(tripId) {
         let statusInfo = getTripStatusInfo(trip.status);
         
         let cardsTakenHtml = Object.keys(trip.total_cards_taken || {}).length > 0
-            ? Object.entries(trip.total_cards_taken).map(([k,v]) => `▪️ ${k}: ${v}`).join('  ')
+            ? Object.entries(trip.total_cards_taken).map(([k, v]) => `▪️ ${k}: ${v}`).join('  ')
             : '<span style="color:#888;">لم تسجل بعد</span>';
         
         let cardsReturnedHtml = Object.keys(trip.total_cards_returned || {}).length > 0
-            ? Object.entries(trip.total_cards_returned).map(([k,v]) => `▪️ ${k}: ${v}`).join('  ')
+            ? Object.entries(trip.total_cards_returned).map(([k, v]) => `▪️ ${k}: ${v}`).join('  ')
             : '<span style="color:#888;">لم تسجل بعد</span>';
         
         let html = `
@@ -11083,18 +11223,22 @@ async function viewSubAgentTrip(tripId) {
                 <div style="color: #aaa; font-size: 11px; margin-top: 4px;">🛵 الرحلة #${trip.id} • ${trip.trip_date || trip.created_at}</div>
             </div>
             
-            ${trip.notes ? `<div style="margin-bottom: 12px;">
+            ${trip.notes ? `
+            <div style="margin-bottom: 12px;">
                 <div style="color: #00d2ff; font-weight: bold; margin-bottom: 6px;">📝 توجيهات الوكيل:</div>
                 <div style="color: #ccc; background: rgba(255,255,255,0.05); padding: 8px; border-radius: 6px;">${escapeHTML(trip.notes)}</div>
             </div>` : ''}
         `;
         
+        // زر قبول الرحلة (فقط إذا كانت معلقة)
         if (trip.status === 'pending') {
-            html += `<button class="btn btn-retail" style="width: 100%; margin-bottom: 15px; padding: 12px; font-size: 14px; font-weight: bold;" onclick="subAgentAcceptTrip(${trip.id})">
+            html += `
+            <button class="btn btn-retail" style="width: 100%; margin-bottom: 15px; padding: 12px; font-size: 14px; font-weight: bold;" onclick="subAgentAcceptTrip(${trip.id})">
                 <i class="fas fa-check-circle"></i> قبول الرحلة والبدء
             </button>`;
         }
         
+        // أقسام تسجيل البيانات (تظهر في حالة pending أو in_progress)
         if (trip.status === 'in_progress' || trip.status === 'pending') {
             html += `
             <div style="margin-bottom: 12px;">
@@ -11120,14 +11264,17 @@ async function viewSubAgentTrip(tripId) {
                 </div>
             </div>
             
-            ${trip.status === 'in_progress' ? `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+            ${trip.status === 'in_progress' ? `
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
                 <button class="btn-small" style="background: #00d2ff; color: #000; padding: 10px; font-weight: bold;" onclick="subAgentEnterCashCollected(${trip.id})">💰 تسجيل الكاش المحصّل</button>
                 <button class="btn-small" style="background: #38ef7d; color: #000; padding: 10px; font-weight: bold;" onclick="subAgentEnterCashDelivered(${trip.id})">💵 تسجيل الكاش المسلّم</button>
             </div>` : ''}`;
         }
         
+        // عرض تجاوزات العجز إن وجدت
         if (trip.bypasses && trip.bypasses.length > 0) {
-            html += `<div style="margin-bottom: 12px;">
+            html += `
+            <div style="margin-bottom: 12px;">
                 <div style="color: #ff4757; font-weight: bold; margin-bottom: 6px;">⚠️ تجاوزات العجز (${trip.bypasses.length}):</div>
                 <div style="background: rgba(255, 71, 87, 0.1); padding: 8px; border-radius: 6px; border: 1px solid rgba(255, 71, 87, 0.3);">
                     ${trip.bypasses.map(b => `<div style="color:#fff; font-size:11px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05);">▪️ ${escapeHTML(b.client_name)}: ${fmtNum(b.amount)} ر.ي</div>`).join('')}
@@ -11136,8 +11283,10 @@ async function viewSubAgentTrip(tripId) {
             </div>`;
         }
         
+        // عرض قائمة العمليات
         if (trip.transactions.length > 0) {
-            html += `<div style="margin-bottom: 12px;">
+            html += `
+            <div style="margin-bottom: 12px;">
                 <div style="color: #00d2ff; font-weight: bold; margin-bottom: 6px;">🔢 العمليات (${trip.transactions.length}):</div>
                 <div style="max-height: 150px; overflow-y: auto; background: rgba(0,0,0,0.3); padding: 6px; border-radius: 6px;">
                     ${trip.transactions.map(t => `<div style="color:#ccc; font-size:11px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05);"><strong style="color:#00d2ff;">${escapeHTML(t.type)}</strong> • ${t.amount} ر.ي</div>`).join('')}
@@ -11145,12 +11294,31 @@ async function viewSubAgentTrip(tripId) {
             </div>`;
         }
         
+        // زر إنهاء الرحلة
         if (trip.status === 'in_progress') {
             html += `<button class="btn btn-danger" style="width: 100%; margin-bottom: 10px; padding: 12px; font-weight: bold; font-size: 14px;" onclick="subAgentCompleteTrip(${trip.id})"><i class="fas fa-flag-checkered"></i> إنهاء الرحلة</button>`;
         }
-        
-        html += `<button class="btn btn-dark" style="width: 100%; margin-top: 8px;" onclick="openSubAgentTrips()"><i class="fas fa-arrow-right"></i> رجوع لرحلاتي</button></div>`;
-        
+
+        // 🆕 أزرار الرفض والإلغاء (الحل الجذري للرحلات العالقة)
+        if (trip.status === 'pending') {
+            html += `
+            <button class="btn btn-wholesale" style="width: 100%; margin-bottom: 10px; padding: 12px; font-weight: bold;" onclick="cancelTrip(${trip.id}, 'sub_agent', 'رفض الرحلة')">
+                <i class="fas fa-ban"></i> ❌ رفض الرحلة
+            </button>`;
+        } else if (trip.status === 'in_progress') {
+            html += `
+            <button class="btn" style="width: 100%; margin-bottom: 10px; padding: 10px; background: transparent; border: 1px solid #ff4757; color: #ff4757; font-weight: bold;" onclick="cancelTrip(${trip.id}, 'sub_agent')">
+                <i class="fas fa-times-circle"></i> إلغاء الرحلة
+            </button>`;
+        }
+
+        // زر الرجوع
+        html += `
+        <button class="btn btn-dark" style="width: 100%; margin-top: 8px;" onclick="openSubAgentTrips()">
+            <i class="fas fa-arrow-right"></i> رجوع لرحلاتي
+        </button>
+        </div>`;
+
         smartDialog({
             type: 'alert',
             title: `🛵 الرحلة #${tripId}`,
@@ -11158,6 +11326,7 @@ async function viewSubAgentTrip(tripId) {
             icon: 'fa-route',
             color: statusInfo.color
         });
+        
     } catch (e) {
         console.error(e);
         showToast("خطأ في الاتصال", "error");
@@ -16405,6 +16574,88 @@ async function openLiveMonitor() {
             icon: 'fa-satellite-dish',
             color: '#ffa502'
         });
+    } catch (e) {
+        console.error(e);
+        showToast("خطأ في الاتصال", "error");
+    }
+}
+
+// =====================================================================
+// 🛵 دالة إلغاء الرحلة (يدوي - للوكيل والمندوب)
+// =====================================================================
+async function cancelTrip(tripId, userRole = 'agent', defaultReason = '') {
+    document.getElementById('smart-dialog-overlay').style.display = 'none';
+    playSound('click');
+    
+    let roleLabel = (userRole === 'sub_agent') ? 'المندوب' : 'الوكيل';
+    let warningMsg = (userRole === 'sub_agent') 
+        ? 'سيتم إلغاء الرحلة وإشعار الوكيل بذلك.'
+        : 'سيتم إلغاء الرحلة وفصلها عن أي عمليات مرتبطة.';
+    
+    // 1. طلب السبب (اختياري)
+    let reason = await smartDialog({
+        type: 'prompt',
+        title: '❌ إلغاء الرحلة',
+        message: `أنت على وشك إلغاء الرحلة <b>#${tripId}</b>.\n\n` +
+                 `<small style="color:#f5af19;">${warningMsg}</small>\n\n` +
+                 `<b>السبب (اختياري):</b>`,
+        icon: 'fa-times-circle',
+        color: '#ff4757',
+        inputType: 'text',
+        placeholder: defaultReason || 'اكتب السبب هنا...'
+    });
+    
+    if (reason === null) return; // إلغاء من المستخدم
+    
+    // 2. تأكيد نهائي
+    let confirm = await smartDialog({
+        type: 'confirm',
+        title: '⚠️ تأكيد الإلغاء',
+        message: `هل أنت متأكد من إلغاء الرحلة <b>#${tripId}</b>؟\n\n` +
+                 `<small style="color:#ff4757;">هذا الإجراء لا يمكن التراجع عنه.</small>`,
+        icon: 'fa-exclamation-triangle',
+        color: '#ff4757'
+    });
+    
+    if (!confirm) return;
+    
+    showToast("⏳ جاري إلغاء الرحلة...", "warning");
+    
+    let fd = new FormData();
+    fd.append('trip_id', tripId);
+    if (reason) fd.append('reason', reason);
+    
+    try {
+        let res = await safeFetch('/api/trips/cancel', fd);
+        if (res && res.status === 'success') {
+            playSound('success');
+            smartDialog({
+                type: 'alert',
+                title: '✅ تم الإلغاء',
+                message: res.message + 
+                         (res.cancelled_txs > 0 ? `\n\n<small style="color:#f5af19;">⚠️ تم فصل ${res.cancelled_txs} عملية مالية عن الرحلة (بقيت مسجلة بدون ربط).</small>` : ''),
+                icon: 'animated-check',
+                color: '#38ef7d'
+            });
+            
+            // 3. العودة للقائمة المناسبة
+            setTimeout(() => {
+                if (userRole === 'sub_agent') {
+                    openSubAgentTrips();
+                } else {
+                    openTripsManager();
+                }
+            }, 1500);
+        } else {
+            playSound('error');
+            smartDialog({
+                type: 'alert',
+                title: '⛔ تعذر الإلغاء',
+                message: (res && res.message) || 'حدث خطأ أثناء الإلغاء',
+                icon: 'fa-exclamation-triangle',
+                color: '#ff4757'
+            });
+        }
     } catch (e) {
         console.error(e);
         showToast("خطأ في الاتصال", "error");
