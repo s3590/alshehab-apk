@@ -1175,6 +1175,25 @@
         }
         .purple-btn:active { transform: scale(0.96); box-shadow: 0 4px 10px rgba(142, 45, 226, 0.4); }
 
+/* ================= وضع التضمين (عند الفتح داخل دُكّاني) ================= */
+body.embed-mode .app-header,
+body.embed-mode .bottom-nav,
+body.embed-mode #settings-btn,
+body.embed-mode #search-btn,
+body.embed-mode #ws-status-indicator,
+body.embed-mode .sidebar-menu,
+body.embed-mode .vip-splash {
+    display: none !important;
+}
+
+body.embed-mode .container {
+    padding-top: 10px !important; /* تقليل الهوامش العلوية لتناسب iframe */
+}
+
+body.embed-mode #vip-splash, 
+body.embed-mode #splash-screen {
+    display: none !important; /* إخفاء شاشة التحميل تماماً في وضع الـ iframe */
+}
     </style>
 </head>
 <body>
@@ -2080,14 +2099,24 @@
     
     <div class="bento-box" style="padding: 0; background: transparent; border: none; box-shadow: none;">
         
-        <!-- زر الدعم الفني -->
-        <div class="bento-btn" style="flex-direction: row; justify-content: space-between; padding: 15px; margin-bottom: 15px; background: linear-gradient(to right, #1e293b, #0f172a); border-color: #00d2ff;" onclick="openChat()">
-            <div style="display: flex; align-items: center; gap: 15px;">
-                <i class="fas fa-headset" style="color: #00d2ff; font-size: 20px;"></i>
-                <span style="font-size: 14px; color: #00d2ff; font-weight: bold;">الدعم الفني والشكاوي</span>
-            </div>
-            <i class="fas fa-chevron-left" style="color: #00d2ff;"></i>
-        </div>
+     <!-- زر الدعم الفني -->
+<div class="bento-btn" style="flex-direction: row; justify-content: space-between; padding: 15px; margin-bottom: 15px; background: linear-gradient(to right, #1e293b, #0f172a); border-color: #00d2ff;" onclick="openChat()">
+    <div style="display: flex; align-items: center; gap: 15px;">
+        <i class="fas fa-headset" style="color: #00d2ff; font-size: 20px;"></i>
+        <span style="font-size: 14px; color: #00d2ff; font-weight: bold;">الدعم الفني والشكاوي</span>
+    </div>
+    <i class="fas fa-chevron-left" style="color: #00d2ff;"></i>
+</div>
+
+<!-- 🆕 زر أداة ضبط الصحون (للمدير والوكيل فقط) -->
+<div id="dish-alignment-btn" class="bento-btn" style="display: none; flex-direction: row; justify-content: space-between; padding: 15px; margin-bottom: 15px; background: linear-gradient(135deg, #00b09b, #96c93d); border-color: #00b09b;" onclick="window.open('/dish-alignment', '_blank')">
+    <div style="display: flex; align-items: center; gap: 15px;">
+        <i class="fas fa-satellite-dish" style="color: white; font-size: 20px;"></i>
+        <span style="font-size: 14px; color: white; font-weight: bold;">🎯 أداة ضبط الصحون</span>
+    </div>
+    <i class="fas fa-chevron-left" style="color: white;"></i>
+</div>
+
 
         <!-- زر إدارة العمال -->
         <div id="manage-cashiers-btn-bento" class="bento-btn" style="display: none; flex-direction: row; justify-content: space-between; padding: 15px; margin-bottom: 10px; background: rgba(15, 23, 42, 0.9);" onclick="openCashierManagement()">
@@ -7171,7 +7200,7 @@ async function fetchClientPermission(clientId) {
                         manageCashiersBtnBento.style.display = 'none';
                     }
                 }
-
+ 
                 // 🌟 حساب الديون الموحدة (العزل المالي الذكي)
                 let cardsDebt = parseFloat(data.debt) || 0;
                 let telecomDebt = parseFloat(data.telecom_debt) || 0;
@@ -7600,14 +7629,29 @@ async function fetchClientPermission(clientId) {
                 }
             }
             
-            // 🚀 تشغيل التوجيه الذكي فور اكتمال تحميل واجهة المستخدم
-            if (typeof window.executePendingDeepLink === 'function') {
-                window.executePendingDeepLink();
-            }
-            
-        } // 👈 القوس الأول المفقود
-    } // 👈 القوس الثاني المفقود
+           // 🚀 تشغيل التوجيه الذكي فور اكتمال تحميل واجهة المستخدم
+                if (typeof window.executePendingDeepLink === 'function') {
+                    window.executePendingDeepLink();
+                }
 
+                // 🆕 إظهار زر ضبط الصحون للمدير والوكيل فقط (وإخفاؤه عن العميل نهائياً)
+                const dishBtn = document.getElementById('dish-alignment-btn');
+                if (dishBtn) {
+                    const currentUserRole = localStorage.getItem('user_role') || data.role || '';
+                    const isManager = (userId === MANAGER_ID);
+                    const isAgent = (userId === ADMIN_ID);
+                    
+                    // إظهار الزر فقط إذا كان المستخدم مدير أو وكيل
+                    if (isManager || isAgent || currentUserRole === 'manager' || currentUserRole === 'agent') {
+                        dishBtn.style.display = 'flex'; 
+                    } else {
+                        dishBtn.style.display = 'none'; // إخفاء الزر تماماً عن العملاء العاديين والكاشير
+                    }
+                }
+
+            } // 👈 القوس الأول المفقود
+        } // 👈 القوس الثاني المفقود
+        
     // ================= دالة توليد بصمة الهاتف (Device Fingerprint) =================
     function getDeviceId() {
         let deviceId = localStorage.getItem('secure_device_id');
@@ -7620,74 +7664,80 @@ async function fetchClientPermission(clientId) {
     }
 
 // ===============================================================
-// 🚀 نظام الدخول السلس والموحد (SSO) من تطبيق دكاني
+// 🚀 نظام الدخول السلس والموحد (SSO) من تطبيق دكاني (النسخة الجديدة)
 // ===============================================================
 async function checkSSOLogin() {
     const urlParams = new URLSearchParams(window.location.search);
     const ssoToken = urlParams.get('sso_token');
+    const isEmbed = urlParams.get('embed') === '1';
     
     if (ssoToken) {
-        // 1. إيقاف وإخفاء شاشة الدخول والبصمة فوراً بقوة!
-        let loginScreen = document.getElementById('login-screen');
-        if (loginScreen) loginScreen.style.display = 'none !important';
+        // 1. إخفاء شاشات الدخول والبصمة والتحميل فوراً لمنع أي وميض (Flicker)
+        let loginScreen = document.getElementById('lock-screen') || document.getElementById('login-screen');
+        if (loginScreen) loginScreen.style.display = 'none';
         
-        // إظهار شاشة التحميل فقط لكي لا يرى المستخدم أي تشتت
-        let splash = document.getElementById('splash-screen');
+        let splash = document.getElementById('vip-splash') || document.getElementById('splash-screen');
         if (splash) {
             splash.style.display = 'flex';
             splash.style.opacity = '1';
+            splash.style.visibility = 'visible';
             splash.style.zIndex = '9999999';
         }
 
         try {
-            // 🔒 الإصلاح الأمني: جلب بصمة الجهاز وربط الجلسة بها
-            // هذا يمنع سرقة الـ sso_token واستخدامه من جهاز آخر
+            // 🔒 جلب بصمة الجهاز لمنع سرقة الجلسة
             let deviceId = '';
             try {
                 deviceId = (typeof getDeviceId === 'function') 
                     ? getDeviceId() 
-                    : (localStorage.getItem('secure_device_id') || '');
+                    : (localStorage.getItem('secure_device_id') || 'web_' + Date.now());
             } catch(e) {
                 console.warn('تعذر جلب device_id:', e);
             }
 
-            // 🌟 التعديل: إضافة SERVER_URL لكي يعمل الربط بنجاح من داخل تطبيق الهاتف (APK)
-            let res = await fetch((typeof SERVER_URL !== 'undefined' ? SERVER_URL : '') + '/api/b2b/sso_login', {
+            // 🌟 الاتصال بالسيرفر للمصادقة
+            let serverUrl = (typeof SERVER_URL !== 'undefined' && SERVER_URL) ? SERVER_URL : '';
+            let res = await fetch(serverUrl + '/api/b2b/sso_login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 
                     sso_token: ssoToken,
-                    device_id: deviceId  // ✅ جديد: ربط الجلسة ببصمة الجهاز
+                    device_id: deviceId
                 })
             });
             let data = await res.json();
             
             if (data.status === 'success') {
-                // حفظ الجلسة الدائمة
+                // حفظ الجلسة والبيانات بشكل دائم
                 localStorage.setItem('auth_token', data.token);
                 localStorage.setItem('user_role', data.role);
-                localStorage.setItem('saved_user_id', data.telegram_id); // 🌟 حفظ الآيدي المعتمد
+                localStorage.setItem('saved_user_id', data.telegram_id);
                 localStorage.setItem('telegram_id', data.telegram_id);
                 localStorage.setItem('user_name', data.name);
                 
-                // 🌟 السحر هنا: إخبار نظام القفل أن الدخول من دكاني معتمد وموثوق
+                // 🌟 إخبار النظام أن الدخول من دكاني وموثوق (يتجاوز القفل)
                 localStorage.setItem('sso_from_dukkani', 'true');
                 localStorage.setItem('app_lock_time', (Date.now() + 30 * 24 * 60 * 60 * 1000).toString());
                 
-                // مسح التوكن من الرابط نهائياً لحمايته
+                // 🌟 إذا كان الوضع مدمج (iframe)، نحفظ هذه الحالة ونطبق الـ CSS
+                if (isEmbed) {
+                    localStorage.setItem('embed_mode', 'true');
+                    document.body.classList.add('embed-mode');
+                }
+                
+                // مسح التوكن من الرابط نهائياً لحمايته من النسخ
                 window.history.replaceState({}, document.title, window.location.pathname);
                 
-                // إعادة تحميل الصفحة للدخول كالسحر
+                // إعادة تحميل الصفحة لتطبيق حالة الدخول الجديدة وتهيئة الواجهة بسلاسة
                 window.location.reload();
                 return true; // نجاح الـ SSO
             } else {
                 // ❌ عرض رسالة الخطأ (قد تكون: حساب مجمد، جهاز مختلف، توكن منتهي)
                 showToast("❌ " + (data.message || "فشل الدخول"), false);
                 
-                // إذا كانت المشكلة في الجهاز، نظهر نافذة فخمة
                 if (data.message && data.message.includes('هاتف آخر')) {
                     setTimeout(() => {
-                        alert("⛔ هذا الحساب مربوط بهاتف آخر.\n\nتواصل مع الإدارة لفك الربط.");
+                        alert("⛔ هذا الحساب مربوط بهاتف آخر.\nتواصل مع الإدارة لفك الربط.");
                     }, 500);
                 }
             }
@@ -7699,28 +7749,42 @@ async function checkSSOLogin() {
     return false; // لا يوجد SSO
 }
 
-// 👇 التعديل الأهم: اعتراض التشغيل لمنع البصمة من الظهور 👇
-// ابحث عن document.addEventListener('DOMContentLoaded' ... القديمة واحذفها إن وجدت
+// ===============================================================
+// 🚀 اعتراض بدء التشغيل للتعامل مع SSO (دكاني) أولاً
+// ===============================================================
 document.addEventListener('DOMContentLoaded', async () => {
     const urlParams = new URLSearchParams(window.location.search);
-    // إذا كان هناك توكن، نوقف كل شيء ونشغل الـ SSO فقط!
+    
+    // 🌟 الأولوية القصوى: إذا كان هناك توكن SSO، نشغل نظام الدخول الموحد فقط
     if (urlParams.get('sso_token')) {
-        await checkSSOLogin();
-    } else {
-        // إذا لم يكن هناك توكن، نشغل النظام العادي (بصمة، شاشة ترحيب، إلخ)
-        // تأكد أن الدوال الأساسية الخاصة بك (مثل تطبيق المظهر) تعمل هنا
-        if(typeof applyDarkMode === 'function') applyDarkMode();
-        if(typeof applyBioMode === 'function') applyBioMode();
-        
-        // إخفاء شاشة التحميل بعد ثانيتين كما هو معتاد في الشهاب
-        setTimeout(() => {
-            let splash = document.getElementById('splash-screen');
-            if(splash) {
-                splash.style.opacity = '0';
-                setTimeout(() => { splash.style.display = 'none'; }, 500);
-            }
-        }, 2000);
+        const ssoSuccess = await checkSSOLogin();
+        if (ssoSuccess) return; // توقف هنا، الصفحة ستعيد التحميل تلقائياً بعد نجاح الدخول
     }
+
+    // 🌟 التحقق مما إذا كنا في وضع التضمين (iframe) من جلسة سابقة (للحفاظ على الحالة بعد الـ reload)
+    if (localStorage.getItem('embed_mode') === 'true') {
+        document.body.classList.add('embed-mode');
+    }
+
+    // إذا لم يكن هناك SSO، نشغل النظام العادي (الشهاب برو الطبيعي)
+    // 1. إخفاء شاشة التحميل (Splash) بعد وقت قصير
+    setTimeout(() => {
+        let splash = document.getElementById('vip-splash') || document.getElementById('splash-screen');
+        if (splash) {
+            splash.style.opacity = '0';
+            splash.style.visibility = 'hidden';
+            setTimeout(() => { 
+                splash.style.display = 'none'; 
+                // تشغيل شاشة القفل إذا لزم الأمر بعد إخفاء السبلاش
+                if (typeof initLockScreen === 'function') initLockScreen();
+            }, 500);
+        }
+    }, 1500); // 1.5 ثانية كافية لتبدو احترافية
+    
+    // 2. تشغيل أوضاع التطبيق الأخرى (إن وجدت)
+    if (typeof applyDarkMode === 'function') applyDarkMode(); // أو toggleTheme
+    if (typeof applyBioMode === 'function') applyBioMode();
+    if (typeof applyLiteMode === 'function') applyLiteMode();
 });
 
     // ================= دالة تسجيل الدخول المباشر والآمن (مع بصمة الهاتف) =================
@@ -8506,7 +8570,7 @@ async function reactivateSubAgent(subId, name) {
     // 🌟 تأخير بسيط لكي يتم إغلاق النافذة القديمة قبل فتح الجديدة
     setTimeout(async () => {
         let choice = await smartSelect("نوع التقرير", [
-            { value: 'today', text: '📅 تقرير اليوم الميداني', icon: 'fa-calendar-day', color: '#00d2ff' },
+            { value: 'today', text: '?? تقرير اليوم الميداني', icon: 'fa-calendar-day', color: '#00d2ff' },
             { value: 'custom', text: '📆 تقرير العهدة (فترة مخصصة)', icon: 'fa-calendar-alt', color: '#f5af19' }
         ]);
         if (!choice) return;
