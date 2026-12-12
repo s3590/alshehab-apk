@@ -1194,6 +1194,35 @@ body.embed-mode #vip-splash,
 body.embed-mode #splash-screen {
     display: none !important; /* إخفاء شاشة التحميل تماماً في وضع الـ iframe */
 }
+
+/* ═══════════════════════════════════════════════════════════════ */
+/* 🌉 وضع التضمين داخل دُكّاني (embed-mode) — إخفاء عناصر الشهاب */
+/* ═══════════════════════════════════════════════════════════════ */
+body.embed-mode .header,
+body.embed-mode .bottom-nav,
+body.embed-mode #agent-bottom-nav,
+body.embed-mode #client-floating-dock,
+body.embed-mode #telecom-bottom-nav,
+body.embed-mode #telecom-client-bottom-nav,
+body.embed-mode #settings-btn,
+body.embed-mode #search-btn,
+body.embed-mode #theme-toggle-btn,
+body.embed-mode #notification-bell,
+body.embed-mode .notification-bell,
+body.embed-mode .marquee-container,
+body.embed-mode #cloud-sync-status,
+body.embed-mode #live-activity-ticker,
+body.embed-mode #fab-mic,
+body.embed-mode #fab-calc,
+body.embed-mode .sidebar,
+body.embed-mode .sidebar-overlay {
+    display: none !important;
+}
+
+/* دُكّاني يوفر شريطه العلوي الخاص — لا حاجة لشريط الشهاب */
+body.embed-mode {
+    padding-bottom: 20px !important;
+}
     </style>
 </head>
 <body>
@@ -7664,77 +7693,74 @@ async function fetchClientPermission(clientId) {
     }
 
 // ===============================================================
-// 🚀 نظام الدخول السلس والموحد (SSO) من تطبيق دكاني (النسخة الجديدة)
+// 🚀 نظام الدخول السلس والموحد (SSO) من تطبيق دكاني - النسخة المحدثة
 // ===============================================================
 async function checkSSOLogin() {
     const urlParams = new URLSearchParams(window.location.search);
     const ssoToken = urlParams.get('sso_token');
-    const isEmbed = urlParams.get('embed') === '1';
+    const isEmbed = urlParams.get('embed') === '1'; // 🆕 كشف وضع الـ iframe
     
     if (ssoToken) {
-        // 1. إخفاء شاشات الدخول والبصمة والتحميل فوراً لمنع أي وميض (Flicker)
-        let loginScreen = document.getElementById('lock-screen') || document.getElementById('login-screen');
+        // 1. إخفاء شاشات الدخول والبصمة فوراً
+        let loginScreen = document.getElementById('login-screen') || document.getElementById('lock-screen');
         if (loginScreen) loginScreen.style.display = 'none';
         
-        let splash = document.getElementById('vip-splash') || document.getElementById('splash-screen');
+        let splash = document.getElementById('splash-screen') || document.getElementById('vip-splash');
         if (splash) {
             splash.style.display = 'flex';
             splash.style.opacity = '1';
-            splash.style.visibility = 'visible';
             splash.style.zIndex = '9999999';
         }
 
         try {
-            // 🔒 جلب بصمة الجهاز لمنع سرقة الجلسة
+            // 🔒 جلب بصمة الجهاز
             let deviceId = '';
             try {
                 deviceId = (typeof getDeviceId === 'function') 
                     ? getDeviceId() 
-                    : (localStorage.getItem('secure_device_id') || 'web_' + Date.now());
+                    : (localStorage.getItem('secure_device_id') || '');
             } catch(e) {
                 console.warn('تعذر جلب device_id:', e);
             }
 
-            // 🌟 الاتصال بالسيرفر للمصادقة
-            let serverUrl = (typeof SERVER_URL !== 'undefined' && SERVER_URL) ? SERVER_URL : '';
-            let res = await fetch(serverUrl + '/api/b2b/sso_login', {
+            // 🌟 إرسال التوكن للسيرفر مع embed flag
+            let res = await fetch((typeof SERVER_URL !== 'undefined' ? SERVER_URL : '') + '/api/b2b/sso_login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 
                     sso_token: ssoToken,
-                    device_id: deviceId
+                    device_id: deviceId,
+                    embed: isEmbed  // 🆕 إخبار السيرفر بأننا داخل iframe
                 })
             });
             let data = await res.json();
             
             if (data.status === 'success') {
-                // حفظ الجلسة والبيانات بشكل دائم
+                // ✅ حفظ الجلسة
                 localStorage.setItem('auth_token', data.token);
                 localStorage.setItem('user_role', data.role);
                 localStorage.setItem('saved_user_id', data.telegram_id);
                 localStorage.setItem('telegram_id', data.telegram_id);
                 localStorage.setItem('user_name', data.name);
                 
-                // 🌟 إخبار النظام أن الدخول من دكاني وموثوق (يتجاوز القفل)
+                // 🌟 إخبار النظام أن الدخول من دكاني
                 localStorage.setItem('sso_from_dukkani', 'true');
                 localStorage.setItem('app_lock_time', (Date.now() + 30 * 24 * 60 * 60 * 1000).toString());
                 
-                // 🌟 إذا كان الوضع مدمج (iframe)، نحفظ هذه الحالة ونطبق الـ CSS
+                // 🆕 إذا كان وضع الـ iframe، أضف كلاس embed-mode
                 if (isEmbed) {
                     localStorage.setItem('embed_mode', 'true');
                     document.body.classList.add('embed-mode');
                 }
                 
-                // مسح التوكن من الرابط نهائياً لحمايته من النسخ
+                // مسح التوكن من الرابط
                 window.history.replaceState({}, document.title, window.location.pathname);
-                
-                // إعادة تحميل الصفحة لتطبيق حالة الدخول الجديدة وتهيئة الواجهة بسلاسة
                 window.location.reload();
-                return true; // نجاح الـ SSO
+                return true;
             } else {
-                // ❌ عرض رسالة الخطأ (قد تكون: حساب مجمد، جهاز مختلف، توكن منتهي)
                 showToast("❌ " + (data.message || "فشل الدخول"), false);
                 
+                // إذا كانت المشكلة في الجهاز، نظهر نافذة فخمة
                 if (data.message && data.message.includes('هاتف آخر')) {
                     setTimeout(() => {
                         alert("⛔ هذا الحساب مربوط بهاتف آخر.\nتواصل مع الإدارة لفك الربط.");
@@ -7746,46 +7772,36 @@ async function checkSSOLogin() {
             showToast("❌ خطأ في الاتصال بالبوابة", false);
         }
     }
-    return false; // لا يوجد SSO
+    return false;
 }
 
-// ===============================================================
-// 🚀 اعتراض بدء التشغيل للتعامل مع SSO (دكاني) أولاً
-// ===============================================================
+// 👇 تعديل DOMContentLoaded لدعم embed mode 👇
 document.addEventListener('DOMContentLoaded', async () => {
     const urlParams = new URLSearchParams(window.location.search);
     
-    // 🌟 الأولوية القصوى: إذا كان هناك توكن SSO، نشغل نظام الدخول الموحد فقط
-    if (urlParams.get('sso_token')) {
-        const ssoSuccess = await checkSSOLogin();
-        if (ssoSuccess) return; // توقف هنا، الصفحة ستعيد التحميل تلقائياً بعد نجاح الدخول
-    }
-
-    // 🌟 التحقق مما إذا كنا في وضع التضمين (iframe) من جلسة سابقة (للحفاظ على الحالة بعد الـ reload)
+    // 🆕 التحقق من وضع الـ iframe من جلسة سابقة
     if (localStorage.getItem('embed_mode') === 'true') {
         document.body.classList.add('embed-mode');
     }
-
-    // إذا لم يكن هناك SSO، نشغل النظام العادي (الشهاب برو الطبيعي)
-    // 1. إخفاء شاشة التحميل (Splash) بعد وقت قصير
-    setTimeout(() => {
-        let splash = document.getElementById('vip-splash') || document.getElementById('splash-screen');
-        if (splash) {
-            splash.style.opacity = '0';
-            splash.style.visibility = 'hidden';
-            setTimeout(() => { 
-                splash.style.display = 'none'; 
-                // تشغيل شاشة القفل إذا لزم الأمر بعد إخفاء السبلاش
-                if (typeof initLockScreen === 'function') initLockScreen();
-            }, 500);
-        }
-    }, 1500); // 1.5 ثانية كافية لتبدو احترافية
     
-    // 2. تشغيل أوضاع التطبيق الأخرى (إن وجدت)
-    if (typeof applyDarkMode === 'function') applyDarkMode(); // أو toggleTheme
-    if (typeof applyBioMode === 'function') applyBioMode();
-    if (typeof applyLiteMode === 'function') applyLiteMode();
+    // إذا كان هناك توكن SSO، نشغل نظام الدخول الموحد
+    if (urlParams.get('sso_token')) {
+        await checkSSOLogin();
+    } else {
+        // النظام العادي
+        if(typeof applyDarkMode === 'function') applyDarkMode();
+        if(typeof applyBioMode === 'function') applyBioMode();
+        
+        setTimeout(() => {
+            let splash = document.getElementById('splash-screen') || document.getElementById('vip-splash');
+            if(splash) {
+                splash.style.opacity = '0';
+                setTimeout(() => { splash.style.display = 'none'; }, 500);
+            }
+        }, 2000);
+    }
 });
+
 
     // ================= دالة تسجيل الدخول المباشر والآمن (مع بصمة الهاتف) =================
     async function loginClient() {
