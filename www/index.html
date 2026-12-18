@@ -2764,9 +2764,9 @@ async function checkForUpdates() {
     }
 
         // 2. تعريف المتغيرات
-    // 🌟 الحل الجذري: وضعنا الأرقام الحقيقية مباشرة لكي يتعرف عليك النظام كوكيل 100%
-    const MANAGER_ID = 1840219869; // 👈 ضع آيدي المدير العام هنا
-    const ADMIN_ID = 1602450100;   // 👈 ضع آيدي الوكيل هنا
+// 🌟 الحل الجذري: قراءة الآيديات من السيرفر (محقونة من متغيرات البيئة في Render)
+    const MANAGER_ID = parseInt("MANAGER_ID_PLACEHOLDER") || 0;
+    const ADMIN_ID = parseInt("ADMIN_ID_PLACEHOLDER") || 0;
 
     let user = tg.initDataUnsafe?.user;
     let savedId = localStorage.getItem('saved_user_id');
@@ -7803,128 +7803,137 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 
-    // ================= دالة تسجيل الدخول المباشر والآمن (مع بصمة الهاتف) =================
-    async function loginClient() {
-        let accountId = await smartDialog({
-            type: 'prompt', title: 'تسجيل الدخول', message: 'الرجاء إدخال رقم الحساب (الآيدي) الخاص بك:',
-            icon: 'fa-sign-in-alt', color: '#00d2ff', inputType: 'number', placeholder: 'رقم الحساب...'
+// ================= دالة تسجيل الدخول المباشر والآمن (مع بصمة الهاتف) =================
+async function loginClient() {
+    let accountId = await smartDialog({
+        type: 'prompt', title: 'تسجيل الدخول', message: 'الرجاء إدخال رقم الحساب (الآيدي) الخاص بك:',
+        icon: 'fa-sign-in-alt', color: '#00d2ff', inputType: 'number', placeholder: 'رقم الحساب...'
+    });
+    
+    if (!accountId || isNaN(accountId)) return;
+    let parsedId = parseInt(accountId);
+
+    let userPassword = "";
+    
+    // 🌟 الكشف الذكي: هل هذا رقم إدارة؟ (يستخدم القيم المحقونة من السيرفر)
+    if (parsedId === ADMIN_ID || parsedId === MANAGER_ID || parsedId === 888888 || parsedId === 999999) {
+        // ✅ مسار الإدارة: طلب كلمة المرور مباشرة (بدون OTP)
+        userPassword = await smartDialog({
+            type: 'prompt', title: 'كلمة المرور للإدارة', message: 'أدخل كلمة المرور السرية:',
+            icon: 'fa-lock', color: '#ff4757', inputType: 'password', placeholder: '****'
+        });
+        if (!userPassword) return;
+    } else {
+        // ✅ مسار البقالات: طلب OTP كالمعتاد
+        userPassword = await smartDialog({
+            type: 'prompt', title: 'رمز الدخول (OTP)', message: 'أدخل رمز الدخول الذي وصلك في الواتساب (أو رمز الكاشير):',
+            icon: 'fa-key', color: '#38ef7d', inputType: 'number', placeholder: 'الرمز...'
+        });
+        if (!userPassword) return;
+    }
+
+    if (!navigator.onLine) {
+        let cachedData = localStorage.getItem(`cached_user_data_${parsedId}`);
+        if (cachedData) {
+            localStorage.setItem('saved_user_id', parsedId);
+            playSound('success'); showToast("تم الدخول في وضع الأوفلاين 📶", "warning");
+            setTimeout(() => window.location.reload(), 2000);
+        } else {
+            showToast("❌ لا يوجد إنترنت، ولم يسبق لك تسجيل الدخول!", "error");
+        }
+        return;
+    }
+
+    showToast("⏳ جاري التحقق من الحساب وبصمة الهاتف...", "warning");
+    try {
+        let loginRes = await fetch(SERVER_URL + '/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: parsedId, password: userPassword, device_id: getDeviceId() })
         });
         
-        if (!accountId || isNaN(accountId)) return;
-        let parsedId = parseInt(accountId);
+        if (!loginRes.ok) throw new Error("Server rejected login request");
+        
+        let loginData = await loginRes.json();
 
-        let userPassword = "";
-        // 🌟 التعديل: التفريق بين الإدارة والعملاء (مع السماح لحسابات التجربة والمدقق بكتابة الحروف)
-        if (parsedId === ADMIN_ID || parsedId === MANAGER_ID || parsedId === 888888 || parsedId === 999999) {
-            userPassword = await smartDialog({
-                type: 'prompt', title: 'كلمة المرور للإدارة', message: 'أدخل كلمة المرور السرية:',
-                icon: 'fa-lock', color: '#ff4757', inputType: 'password', placeholder: '****'
-            });
-            if (!userPassword) return;
-        } else {
-            userPassword = await smartDialog({
-                type: 'prompt', title: 'رمز الدخول (OTP)', message: 'أدخل رمز الدخول الذي وصلك في الواتساب (أو رمز الكاشير):',
-                icon: 'fa-key', color: '#38ef7d', inputType: 'number', placeholder: 'الرمز...'
-            });
-            if (!userPassword) return;
-        }
-
-        if (!navigator.onLine) {
-            let cachedData = localStorage.getItem(`cached_user_data_${parsedId}`);
-            if (cachedData) {
-                localStorage.setItem('saved_user_id', parsedId);
-                playSound('success'); showToast("تم الدخول في وضع الأوفلاين 📶", "warning");
-                setTimeout(() => window.location.reload(), 2000);
-            } else {
-                showToast("❌ لا يوجد إنترنت، ولم يسبق لك تسجيل الدخول!", "error");
+        if (loginData.status === 'success') {
+            localStorage.setItem('auth_token', loginData.token);
+            localStorage.setItem('saved_user_id', parsedId);
+            
+            // 🌟 إرسال التوكن المحفوظ فوراً للسيرفر لربطه بالحساب الجديد
+            let pendingToken = localStorage.getItem('pending_fcm_token');
+            if (pendingToken) {
+                fetch((typeof SERVER_URL !== 'undefined' ? SERVER_URL : '') + '/api/save_subscription', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json', 
+                        'Authorization': 'Bearer ' + loginData.token,
+                        'X-Device-ID': getDeviceId()
+                    },
+                    body: JSON.stringify({ subscription: pendingToken })
+                }).catch(e => console.log("FCM Sync Error:", e));
             }
-            return;
-        }
-
-        showToast("⏳ جاري التحقق من الحساب وبصمة الهاتف...", "warning");
-        try {
-            let loginRes = await fetch(SERVER_URL + '/api/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                // 🌟 إرسال بصمة الهاتف مع الطلب للسيرفر
-                body: JSON.stringify({ user_id: parsedId, password: userPassword, device_id: getDeviceId() })
-            });
             
-            if (!loginRes.ok) throw new Error("Server rejected login request");
+            // تنشيط الإشعارات في الأندرويد احتياطياً
+            if (window.Capacitor && window.Capacitor.isNativePlatform()) {
+                try { window.Capacitor.Plugins.PushNotifications.register(); } catch(e) {}
+            }
             
-            let loginData = await loginRes.json();
-
-            if (loginData.status === 'success') {
-                localStorage.setItem('auth_token', loginData.token);
-                localStorage.setItem('saved_user_id', parsedId);
-                
-                // 🌟 إرسال التوكن المحفوظ فوراً للسيرفر لربطه بالحساب الجديد (يعمل للويب والتطبيق معاً) 🌟
-                let pendingToken = localStorage.getItem('pending_fcm_token');
-                if (pendingToken) {
-                    fetch((typeof SERVER_URL !== 'undefined' ? SERVER_URL : '') + '/api/save_subscription', {
-                        method: 'POST',
-                        headers: { 
-                            'Content-Type': 'application/json', 
-                            'Authorization': 'Bearer ' + loginData.token,
-                            'X-Device-ID': getDeviceId() // 🌟 السطر المنقذ لاختراق الجدار الأمني
-                        },
-                        body: JSON.stringify({ subscription: pendingToken })
-                    }).catch(e => console.log("FCM Sync Error:", e));
-                }
-                
-                // تنشيط الإشعارات في الأندرويد احتياطياً
-                if (window.Capacitor && window.Capacitor.isNativePlatform()) {
-                    try { window.Capacitor.Plugins.PushNotifications.register(); } catch(e) {}
-                }
-                
-                // 🌟 التعديل الجديد: حفظ بيانات العامل (الكاشير) والصلاحيات في الذاكرة
-                localStorage.setItem('user_role', loginData.role || 'client');
-                if (loginData.role === 'cashier') {
-                    localStorage.setItem('cashier_name', loginData.cashier_name || 'عامل');
-                    // حفظ الصلاحيات (إذا لم تكن موجودة، نعطيه كل الصلاحيات افتراضياً)
-                    let perms = loginData.perms || {"ecard": true, "physical": true, "telecom": true};
-                    localStorage.setItem('cashier_perms', JSON.stringify(perms));
-                } else {
-                    localStorage.removeItem('cashier_name');
-                    localStorage.removeItem('cashier_perms');
-                }
-                               
-                // 🌟 تحديث المعرف العالمي فوراً لضمان عدم التعليق أو الطرد
-                userId = parsedId;
-                
-                let response = await safeGet(`/api/user_data/${parsedId}`);
-                if (response && response.ok) {
-                    let data = await response.json();
-                    if (data && data.status === 'success') {
-                        localStorage.setItem(`cached_user_data_${parsedId}`, JSON.stringify(data));
-                        if (typeof localforage !== 'undefined') {
-                            await localforage.setItem(`cached_user_data_${parsedId}`, data);
-                        }
+            // 🌟 حفظ بيانات العامل (الكاشير) والصلاحيات في الذاكرة
+            localStorage.setItem('user_role', loginData.role || 'client');
+            if (loginData.role === 'cashier') {
+                localStorage.setItem('cashier_name', loginData.cashier_name || 'عامل');
+                let perms = loginData.perms || {"ecard": true, "physical": true, "telecom": true};
+                localStorage.setItem('cashier_perms', JSON.stringify(perms));
+            } else {
+                localStorage.removeItem('cashier_name');
+                localStorage.removeItem('cashier_perms');
+            }
+                           
+            // 🌟 تحديث المعرف العالمي فوراً
+            userId = parsedId;
+            
+            let response = await safeGet(`/api/user_data/${parsedId}`);
+            if (response && response.ok) {
+                let data = await response.json();
+                if (data && data.status === 'success') {
+                    localStorage.setItem(`cached_user_data_${parsedId}`, JSON.stringify(data));
+                    if (typeof localforage !== 'undefined') {
+                        await localforage.setItem(`cached_user_data_${parsedId}`, data);
                     }
                 }
-                 
-                playSound('success'); 
-                showToast(`أهلاً بك! 🎉`, "success");
-                setTimeout(() => {
-                    window.location.href = window.location.pathname; // إعادة توجيه نظيفة بدون تعليق
-                }, 1000);
-            } else {
-                playSound('error'); 
-                // 🌟 إذا كان الخطأ بسبب بصمة الهاتف، نظهر رسالة تنبيه فخمة
-                if (loginData.message.includes("مربوط بهاتف آخر")) {
-                    smartDialog({
-                        type: 'alert', title: '🚨 حماية الحساب',
-                        message: loginData.message, icon: 'fa-mobile-alt', color: '#ff4757'
-                    });
-                } else {
-                    showToast("❌ " + loginData.message, "error");
-                }
             }
-        } catch (e) { 
-            console.error("Login Error Details:", e);
-            showToast("خطأ في الاتصال بالسيرفر.", "error"); 
+             
+            playSound('success'); 
+            
+            // 🌟 رسالة ترحيب مخصصة حسب الدور
+            let welcomeMsg = "أهلاً بك! 🎉";
+            if (parsedId === MANAGER_ID) {
+                welcomeMsg = "👑 مرحباً بك يا مدير عام";
+            } else if (parsedId === ADMIN_ID) {
+                welcomeMsg = "🛡️ مرحباً بك يا وكيل";
+            }
+            showToast(welcomeMsg, "success");
+            
+            setTimeout(() => {
+                window.location.href = window.location.pathname;
+            }, 1000);
+        } else {
+            playSound('error'); 
+            if (loginData.message.includes("مربوط بهاتف آخر")) {
+                smartDialog({
+                    type: 'alert', title: '🚨 حماية الحساب',
+                    message: loginData.message, icon: 'fa-mobile-alt', color: '#ff4757'
+                });
+            } else {
+                showToast("❌ " + loginData.message, "error");
+            }
         }
+    } catch (e) { 
+        console.error("Login Error Details:", e);
+        showToast("خطأ في الاتصال بالسيرفر.", "error"); 
     }
+}
 
         // ================= دوال إدارة العمال (لصاحب البقالة) =================
     async function openCashierManagement() {
