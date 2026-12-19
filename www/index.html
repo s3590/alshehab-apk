@@ -10486,22 +10486,69 @@ async function switchScreen(screenId) {
         } catch(e) { showToast("خطأ في الاتصال", "error"); }
     }
 
-    // ================= تفعيل أزرار المالية والمحفظة =================
-    async function viewAvailableCash() {
-        showToast("⏳ جاري جلب تفاصيل الكاش...", "warning");
-        try {
-            // التعديل: جلب البيانات من إحصائيات الوكيل بدلاً من المدير
-            let res = await safeGet('/api/agent_dashboard_stats');
-            let data = await res.json();
-            if(data.status === 'success') {
-                smartDialog({
-                    type: 'alert', title: '💵 تفاصيل الكاش المتوفر',
-                    message: `إجمالي السيولة النقدية في الصندوق حالياً:  \n\n<strong style="font-size:24px; color:#38ef7d;">${data.available_cash} ريال</strong>`,
-                    icon: 'fa-wallet', color: '#38ef7d'
-                });
-            }
-        } catch(e) { showToast("خطأ في الاتصال", "error"); }
+// ================= تفعيل أزرار المالية والمحفظة =================
+async function viewAvailableCash() {
+    showToast("⏳ جاري جلب تفاصيل الكاش...", "warning");
+    try {
+        // التعديل: جلب البيانات من إحصائيات الوكيل
+        let res = await safeGet('/api/agent_dashboard_stats');
+        let data = await res.json();
+        
+        if(data.status === 'success') {
+            // 🌟 حساب الإجمالي من الحقلين المنفصلين
+            let cardsCash = parseFloat(data.cards_cash || 0);
+            let telecomCash = parseFloat(data.telecom_cash || 0);
+            let totalCash = cardsCash + telecomCash;
+            
+            // 🌟 حساب المطلوب توريده للمدير
+            let requiredToRemit = parseFloat(data.required_to_remit || 0);
+            let agentProfit = parseFloat(data.agent_total_profit || 0);
+            
+            smartDialog({
+                type: 'alert', 
+                title: '💵 تفاصيل الكاش المتوفر',
+                message: `
+                    <div style="text-align:center; padding:10px;">
+                        <div style="margin-bottom:15px;">
+                            <div style="font-size:14px; color:#aaa;">إجمالي السيولة النقدية في الصندوق</div>
+                            <strong style="font-size:28px; color:#38ef7d;">${totalCash.toLocaleString()} ريال</strong>
+                        </div>
+                        
+                        <div style="background:#1a1a2e; padding:12px; border-radius:10px; margin:10px 0;">
+                            <div style="display:flex; justify-content:space-between; margin:8px 0;">
+                                <span>📦 كاش الكروت (للمدير):</span>
+                                <strong style="color:#4ecdc4;">${cardsCash.toLocaleString()} ريال</strong>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; margin:8px 0;">
+                                <span>⚡ كاش التسديدات (لك):</span>
+                                <strong style="color:#ffe66d;">${telecomCash.toLocaleString()} ريال</strong>
+                            </div>
+                        </div>
+                        
+                        <div style="background:#16213e; padding:12px; border-radius:10px; margin:10px 0;">
+                            <div style="display:flex; justify-content:space-between; margin:8px 0;">
+                                <span>💎 أرباحك المحصلة:</span>
+                                <strong style="color:#ff6b9d;">${agentProfit.toLocaleString()} ريال</strong>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; margin:8px 0; border-top:1px solid #333; padding-top:8px;">
+                                <span>👑 المطلوب توريده للمدير:</span>
+                                <strong style="color:#ff4757;">${requiredToRemit.toLocaleString()} ريال</strong>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                icon: 'fa-wallet', 
+                color: '#38ef7d'
+            });
+        } else {
+            showToast(data.message || "فشل جلب البيانات", "error");
+        }
+    } catch(e) { 
+        console.error("View Cash Error:", e);
+        showToast("خطأ في الاتصال بالسيرفر", "error"); 
     }
+}
+
 
         async function viewAgentWallet() {
         showToast("⏳ جاري جلب بيانات المحفظة...", "warning");
