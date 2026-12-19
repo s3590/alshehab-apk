@@ -1863,16 +1863,19 @@ body.embed-mode {
 
     <!-- شريط التبويبات -->
     <div class="tabs-nav">
-        <button class="tab-btn active" onclick="switchMgrTab('stats', this)">
-            <i class="fas fa-chart-pie"></i> الإحصائيات
-        </button>
-        <button class="tab-btn" onclick="switchMgrTab('ops', this)">
-            <i class="fas fa-truck"></i> العمليات
-        </button>
-        <button class="tab-btn" onclick="switchMgrTab('monitor', this)">
-            <i class="fas fa-search"></i> المراقبة
-        </button>
-    </div>
+    <button class="tab-btn active" onclick="switchMgrTab('stats', this)">
+        <i class="fas fa-chart-pie"></i> الإحصائيات
+    </button>
+    <button class="tab-btn" onclick="switchMgrTab('ops', this)">
+        <i class="fas fa-truck"></i> العمليات
+    </button>
+    <button class="tab-btn" onclick="switchMgrTab('monitor', this)">
+        <i class="fas fa-search"></i> المراقبة
+    </button>
+    <button class="tab-btn" onclick="switchMgrTab('settings', this)">
+        <i class="fas fa-cog"></i> الإعدادات
+    </button>
+</div>
     
     <!-- ================= التبويب الأول: الإحصائيات (ثابتة وفخمة) ================= -->
     <div id="mgr-tab-stats" class="mgr-tab-content active">
@@ -1957,11 +1960,73 @@ body.embed-mode {
     <!-- فاصل ذهبي مضيء -->
     <div style="height: 1px; background: linear-gradient(to right, transparent, rgba(255,215,0,0.5), transparent); margin: 15px 0;"></div>
 
-    <!-- ================= زر الخروج (ثابت أسفل الشاشة) ================= -->
-    <button class="btn btn-danger" style="width: 100%; background: linear-gradient(to right, #ed213a, #93291e); border: 1px solid #ff4757;" onclick="logout()">
-        <i class="fas fa-sign-out-alt"></i> تسجيل خروج
+<!-- ================= التبويب الرابع: الإعدادات (للمدير) ================= -->
+<div id="mgr-tab-settings" class="mgr-tab-content">
+    <h4 style="color: gold; font-size: 14px; margin-bottom: 15px; text-align: center;">
+        <i class="fas fa-crown"></i> إعدادات الإدارة العليا
+    </h4>
+
+    <!-- 🌟 سقف المديونية 🌟 -->
+    <button class="btn btn-outline" style="width: 100%; margin-bottom: 10px; font-size: 13px; color: #ff4757; border-color: #ff4757;" onclick="managerSetCreditLimit()">
+        <i class="fas fa-shield-alt"></i> 🛡️ تحديد سقف المديونية للبقالات
+    </button>
+
+    <!-- 🌟 أداة ضبط الصحون 🌟 -->
+    <button class="btn btn-outline" style="width: 100%; margin-bottom: 10px; font-size: 13px; color: #0ba360; border-color: #0ba360;" onclick="alignDishTool()">
+        <i class="fas fa-satellite-dish"></i> 📡 أداة ضبط الصحون
+    </button>
+
+    <!-- 🌟 إرسال تعميم 🌟 -->
+    <button class="btn btn-outline" style="width: 100%; margin-bottom: 10px; font-size: 13px; color: #8e2de2; border-color: #8e2de2;" onclick="managerBroadcast()">
+        <i class="fas fa-bullhorn"></i> 📢 إصدار توجيهات عليا للوكيل
+    </button>
+
+    <!-- فاصل -->
+    <h4 style="color: #ccc; font-size: 13px; margin: 15px 0 10px 0; text-align: right; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 5px;">
+        <i class="fas fa-user-shield"></i> الأمان والحساب
+    </h4>
+
+    <!-- 🌟 تغيير الرمز السري 🌟 -->
+    <button class="btn btn-outline" style="width: 100%; margin-bottom: 10px; font-size: 13px; color: #ccc; border-color: #ccc;" onclick="changePin()">
+        <i class="fas fa-key"></i> 🔐 تغيير الرمز السري
+    </button>
+
+    <!-- 🌟 البصمة 🌟 -->
+    <button class="btn btn-outline" style="width: 100%; margin-bottom: 10px; font-size: 13px; color: #8e2de2; border-color: #8e2de2;" onclick="toggleBiometricSetting()">
+        <i class="fas fa-fingerprint"></i> 👆 الدخول بالبصمة
+    </button>
+
+    <!-- 🌟 وضع التيربو 🌟 -->
+    <button class="btn btn-outline" style="width: 100%; margin-bottom: 10px; font-size: 13px; color: #f5af19; border-color: #f5af19;" onclick="toggleLiteMode()">
+        <i class="fas fa-rocket"></i> 🚀 وضع التيربو (الأجهزة الضعيفة)
+    </button>
+
+    <!-- 🌟 الناطق الصوتي 🌟 -->
+    <button class="btn btn-outline" style="width: 100%; margin-bottom: 10px; font-size: 13px; color: #38ef7d; border-color: #38ef7d;" onclick="toggleVoice()">
+        <i class="fas fa-volume-up"></i> 🔊 الناطق الصوتي
+    </button>
+
+    <!-- 🌟 تفعيل الإشعارات 🌟 -->
+    <button id="enable-push-btn-mgr" class="btn btn-outline" style="width: 100%; margin-bottom: 10px; font-size: 13px; color: #0ba360; border-color: #0ba360;" onclick="subscribeToPush()">
+        <i class="fas fa-bell"></i> 🔔 تفعيل الإشعارات
+    </button>
+
+    <!-- 🌟 الوضع الفاتح/الداكن 🌟 -->
+    <button class="btn btn-outline" style="width: 100%; margin-bottom: 10px; font-size: 13px; color: #00d2ff; border-color: #00d2ff;" onclick="toggleAppTheme()">
+        <i class="fas fa-adjust"></i> 🌓 تبديل الوضع الفاتح/الداكن
+    </button>
+
+    <!-- فاصل أخير -->
+    <h4 style="color: #ff4757; font-size: 13px; margin: 15px 0 10px 0; text-align: right; border-bottom: 1px solid rgba(255,71,87,0.2); padding-bottom: 5px;">
+        <i class="fas fa-exclamation-triangle"></i> منطقة الخطر
+    </h4>
+
+    <!-- 🌟 ضبط المصنع 🌟 -->
+    <button class="btn btn-danger" style="width: 100%; margin-bottom: 15px; font-size: 13px; background: transparent; border: 1px solid #ff4757; color: #ff4757;" onclick="factoryReset()">
+        <i class="fas fa-trash-alt"></i> 🗑️ حذف الحساب (ضبط المصنع)
     </button>
 </div>
+
 
 <!-- ================= شاشة الرسوم البيانية ================= -->
 <div id="charts-screen" class="glass-panel screen-section">
@@ -9603,20 +9668,27 @@ async function agentGhostMode() {
     }
 
     // ================= دالة فتح الإعدادات بذكاء (توجيه ذكي) =================
-    function openSettingsModal() {
-        playSound('click');
-        checkPushStatus(); 
-        
-        if (userId === ADMIN_ID) {
-            // توجيه الوكيل لشاشة الإعدادات الخاصة به في الشريط السفلي
-            switchAgentTab('agent-settings-screen', document.querySelectorAll('#agent-bottom-nav .nav-item')[4]);
-        } else if (userId === MANAGER_ID) {
-            showToast("إعدادات المدير موجودة في الشاشة الرئيسية", "info");
-        } else {
-            // توجيه العميل (البقالة) لشاشة الإعدادات في المنصة العائمة
-            switchClientUnifiedTab('client-settings-screen', document.querySelectorAll('#client-floating-dock .dock-item')[2]);
-        }
+  function openSettingsModal() {
+    playSound('click');
+    checkPushStatus();
+    if (userId === ADMIN_ID) {
+        // توجيه الوكيل لشاشة الإعدادات
+        switchAgentTab('agent-settings-screen', document.querySelectorAll('#agent-bottom-nav .nav-item')[4]);
+    } else if (userId === MANAGER_ID) {
+        // 🌟 الحل الجديد: توجيه المدير لتبويب الإعدادات في شاشته 🌟
+        showManagerScreen(); // التأكد من فتح شاشة المدير
+        setTimeout(() => {
+            // الضغط على زر تبويب الإعدادات برمجياً
+            let settingsTabBtn = document.querySelector('.tabs-nav .tab-btn:nth-child(4)');
+            if (settingsTabBtn) {
+                switchMgrTab('settings', settingsTabBtn);
+            }
+        }, 200);
+    } else {
+        // توجيه العميل لشاشة الإعدادات
+        switchClientUnifiedTab('client-settings-screen', document.querySelectorAll('#client-floating-dock .dock-item')[2]);
     }
+}
 
     // ================= دوال الإعدادات وضبط المصنع =================
     async function changePin() {
