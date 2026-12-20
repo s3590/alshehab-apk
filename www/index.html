@@ -4081,358 +4081,441 @@ if (wrap) wrap.style.display = 'block';
         }
     }
 
-    // ================= محرك الإقلاع الصاروخي والمضاد للتعليق =================
-    function forceHideSplash() {
-        // 1. إخفاء شاشة HTML الزرقاء
-        let splash = document.getElementById('splash-screen');
-        if (splash && splash.style.display !== 'none') {
-            splash.style.opacity = '0';
-            splash.style.pointerEvents = 'none'; // يمنع الشعار من حظر لمس الشاشة
-            setTimeout(() => { 
-                splash.style.display = 'none'; 
-                if(!localStorage.getItem('onboarding_done') && typeof userId !== 'undefined' && userId > 0) { 
-                    if(typeof startOnboarding === 'function') startOnboarding(); 
-                }
-            }, 300);
-        }
-        
-        // 2. إخفاء شاشة إقلاع الأندرويد الأصلية (Capacitor)
-        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen) {
-            window.Capacitor.Plugins.SplashScreen.hide();
+
+// ================= 🌟 دالة عرض شاشة الزائر الافتراضية فوراً 🌟 =================
+function renderVisitorScreenDefault() {
+    // 1. إخفاء زر السحابة للزائر
+    let cloudSync = document.getElementById('cloud-sync-status');
+    if (cloudSync) cloudSync.style.display = 'none';
+
+    // 2. إخفاء زر الإعدادات للزائر
+    let settingsBtn = document.getElementById('settings-btn');
+    if (settingsBtn) settingsBtn.style.display = 'none';
+
+    // 3. إخفاء زر البحث للزائر
+    let searchBtn = document.getElementById('search-btn');
+    if (searchBtn) searchBtn.style.display = 'none';
+
+    // 4. إخفاء جرس الإشعارات للزائر
+    let bellIcon = document.getElementById('bell-icon');
+    if (bellIcon) bellIcon.style.display = 'none';
+
+    // 5. إخفاء زر تبديل الوضع للزائر
+    let themeBtn = document.getElementById('theme-toggle-btn');
+    if (themeBtn) themeBtn.style.display = 'none';
+
+    // 6. إخفاء المنصة العائمة للعميل
+    let floatingDock = document.getElementById('client-floating-dock');
+    if (floatingDock) floatingDock.style.display = 'none';
+
+    // 7. ملء أسعار الكروت برسالة تحميل أنيقة
+    let pricesContainer = document.getElementById('visitor-prices');
+    if (pricesContainer) {
+        pricesContainer.innerHTML = `
+            <div style="grid-column: span 2; text-align:center; color:#aaa; font-size:13px; padding: 25px;">
+                <i class="fas fa-spinner fa-spin" style="font-size: 28px; color: #00d2ff; margin-bottom: 12px; display: block;"></i>
+                <div style="font-weight: bold; color: #fff; margin-bottom: 5px;">جاري تحميل الأسعار...</div>
+                <div style="font-size: 11px; color: #888;">يرجى الانتظار لحظة</div>
+            </div>
+        `;
+    }
+
+    // 8. إخفاء لوحة العروض
+    let clientPromo = document.getElementById('client-promo-banner');
+    if (clientPromo) clientPromo.style.display = 'none';
+
+    // 9. إخفاء شريط حالة الشبكات
+    let networkStatus = document.getElementById('network-status-container');
+    if (networkStatus) networkStatus.style.display = 'none';
+
+    console.log("✅ تم عرض شاشة الزائر الافتراضية فوراً");
+}
+
+// ================= محرك الإقلاع الصاروخي والمضاد للتعليق =================
+function forceHideSplash() {
+    // 1. إخفاء شاشة HTML الزرقاء
+    let splash = document.getElementById('splash-screen');
+    if (splash && splash.style.display !== 'none') {
+        splash.style.opacity = '0';
+        splash.style.pointerEvents = 'none'; // يمنع الشعار من حظر لمس الشاشة
+        setTimeout(() => {
+            splash.style.display = 'none';
+            if (!localStorage.getItem('onboarding_done') && typeof userId !== 'undefined' && userId > 0) {
+                if (typeof startOnboarding === 'function') startOnboarding();
+            }
+        }, 300);
+    }
+
+    // 2. إخفاء شاشة إقلاع الأندرويد الأصلية (Capacitor)
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen) {
+        window.Capacitor.Plugins.SplashScreen.hide();
+    }
+}
+
+// 🌟 صمام الأمان الثلاثي لضمان اختفاء الشاشة 100% 🌟
+window.addEventListener('load', forceHideSplash); // المحاولة الأولى
+
+document.addEventListener('DOMContentLoaded', async function() {
+    setTimeout(forceHideSplash, 500); // المحاولة الثانية (بعد نصف ثانية)
+
+    // 🚨 المحاولة الثالثة (الضربة القاضية): إخفاء إجباري بعد ثانيتين مهما كانت حالة السيرفر
+    setTimeout(forceHideSplash, 2000);
+
+    // 🌟 الجدار الأمني للتحديث: إذا كنا في وضع التحديث، نوقف كل شيء آخر!
+    if (localStorage.getItem('is_force_updating') === 'true') {
+        document.querySelectorAll('.modal, .screen-section').forEach(el => el.style.display = 'none');
+        document.getElementById('force-update-screen').style.display = 'flex';
+        checkForUpdates(); // فحص أخير للتأكد من نجاح التحديث
+        return; // 🛑 إيقاف تشغيل باقي التطبيق تماماً
+    }
+
+    // 👇👇 السطر السحري الذي نسيناه: إجبار التطبيق على فحص التحديثات عند كل دخول 👇👇
+    checkForUpdates();
+    // 👆👆 ================================================================== 👆👆
+
+    // تأمين قراءة الآيدي
+    if (isNaN(userId)) userId = 0;
+
+    // ================= 3. تفعيل إيماءات السحب وزر الرجوع الأصلي =================
+    if (window.Capacitor && window.Capacitor.Plugins.App) {
+        window.Capacitor.Plugins.App.addListener('backButton', ({ canGoBack }) => {
+            // 1. فحص هل هناك نافذة منبثقة (Modal) مفتوحة؟
+            let openModal = Array.from(document.querySelectorAll('.modal')).reverse().find(m => m.style.display === 'flex' || m.style.display === 'block');
+
+            if (openModal && openModal.id !== 'lock-screen' && openModal.id !== 'force-update-screen') {
+                // إغلاق النافذة المنبثقة عند السحب للخلف
+                openModal.style.display = 'none';
+                playSound('click');
+            } else if (document.getElementById('sidebar').classList.contains('open')) {
+                // إغلاق القائمة الجانبية
+                toggleSidebar();
+            } else {
+                // إذا لم يكن هناك شيء مفتوح، نخرج من التطبيق
+                window.Capacitor.Plugins.App.exitApp();
+            }
+        });
+    }
+
+    // ================= نظام الوضع الفاتح والداكن (ذكي + يدوي) =================
+    let savedTheme = localStorage.getItem('light_mode');
+    let isLightMode = savedTheme !== null ? (savedTheme === 'true') : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+
+    function applyAppTheme() {
+        let icon = document.getElementById('theme-icon');
+        document.body.style.backgroundColor = "";
+
+        if (isLightMode) {
+            document.body.classList.add('light-mode');
+            if (icon) {
+                icon.className = 'fas fa-moon';
+                icon.style.color = '#64748b';
+            }
+        } else {
+            document.body.classList.remove('light-mode');
+            if (icon) {
+                icon.className = 'fas fa-sun';
+                icon.style.color = '#f5af19';
+            }
         }
     }
 
-    // 🌟 صمام الأمان الثلاثي لضمان اختفاء الشاشة 100% 🌟
-    window.addEventListener('load', forceHideSplash); // المحاولة الأولى
-    
-    document.addEventListener('DOMContentLoaded', async function() {
-        setTimeout(forceHideSplash, 500); // المحاولة الثانية (بعد نصف ثانية)
-        
-        // 🚨 المحاولة الثالثة (الضربة القاضية): إخفاء إجباري بعد ثانيتين مهما كانت حالة السيرفر
-        setTimeout(forceHideSplash, 2000);
+    // 🌟 الإصلاح: جعل الدالة عامة (Global) لكي يراها زر الـ HTML
+    window.toggleAppTheme = function() {
+        playSound('click');
+        isLightMode = !isLightMode;
+        localStorage.setItem('light_mode', isLightMode);
+        applyAppTheme();
+        showToast(isLightMode ? "تم تفعيل الوضع الفاتح ☀️" : "تم تفعيل الوضع الداكن 🌙", "success");
+    };
 
-        // 🌟 الجدار الأمني للتحديث: إذا كنا في وضع التحديث، نوقف كل شيء آخر!
-        if (localStorage.getItem('is_force_updating') === 'true') {
-            document.querySelectorAll('.modal, .screen-section').forEach(el => el.style.display = 'none');
-            document.getElementById('force-update-screen').style.display = 'flex';
-            checkForUpdates(); // فحص أخير للتأكد من نجاح التحديث
-            return; // 🛑 إيقاف تشغيل باقي التطبيق تماماً
-        }
-
-        // 👇👇 السطر السحري الذي نسيناه: إجبار التطبيق على فحص التحديثات عند كل دخول 👇👇
-        checkForUpdates();
-        // 👆👆 ================================================================== 👆👆
-
-        // تأمين قراءة الآيدي
-        if (isNaN(userId)) userId = 0;
-
-        // ================= 3. تفعيل إيماءات السحب وزر الرجوع الأصلي =================
-        if (window.Capacitor && window.Capacitor.Plugins.App) {
-            window.Capacitor.Plugins.App.addListener('backButton', ({ canGoBack }) => {
-                // 1. فحص هل هناك نافذة منبثقة (Modal) مفتوحة؟
-                let openModal = Array.from(document.querySelectorAll('.modal')).reverse().find(m => m.style.display === 'flex' || m.style.display === 'block');
-                
-                if (openModal && openModal.id !== 'lock-screen' && openModal.id !== 'force-update-screen') {
-                    // إغلاق النافذة المنبثقة عند السحب للخلف
-                    openModal.style.display = 'none';
-                    playSound('click');
-                } else if (document.getElementById('sidebar').classList.contains('open')) {
-                    // إغلاق القائمة الجانبية
-                    toggleSidebar();
-                } else {
-                    // إذا لم يكن هناك شيء مفتوح، نخرج من التطبيق
-                    window.Capacitor.Plugins.App.exitApp();
-                }
-            });
-        }
-
-        // ================= نظام الوضع الفاتح والداكن (ذكي + يدوي) =================
-        let savedTheme = localStorage.getItem('light_mode');
-        let isLightMode = savedTheme !== null ? (savedTheme === 'true') : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
-
-        function applyAppTheme() {
-            let icon = document.getElementById('theme-icon');
-            document.body.style.backgroundColor = ""; 
-            
-            if (isLightMode) {
-                document.body.classList.add('light-mode');
-                if(icon) {
-                    icon.className = 'fas fa-moon';
-                    icon.style.color = '#64748b';
-                }
-            } else {
-                document.body.classList.remove('light-mode');
-                if(icon) {
-                    icon.className = 'fas fa-sun';
-                    icon.style.color = '#f5af19';
-                }
+    if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
+            if (localStorage.getItem('light_mode') === null) {
+                isLightMode = e.matches;
+                applyAppTheme();
             }
-        }
-
-        // 🌟 الإصلاح: جعل الدالة عامة (Global) لكي يراها زر الـ HTML
-        window.toggleAppTheme = function() {
-            playSound('click');
-            isLightMode = !isLightMode;
-            localStorage.setItem('light_mode', isLightMode);
-            applyAppTheme();
-            showToast(isLightMode ? "تم تفعيل الوضع الفاتح ☀️" : "تم تفعيل الوضع الداكن 🌙", "success");
-        };
-
-        if (window.matchMedia) {
-            window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
-                if (localStorage.getItem('light_mode') === null) {
-                    isLightMode = e.matches;
-                    applyAppTheme();
-                }
-            });
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            applyAppTheme();
         });
-        
-        try {
-            // 1. ضبط حالة زر الناطق الصوتي
-            if(typeof isVoiceEnabled !== 'undefined' && !isVoiceEnabled) {
-                let vIcon = document.getElementById('voice-toggle-icon');
-                if(vIcon) { vIcon.className = 'fas fa-toggle-off'; vIcon.style.color = '#ff4757'; }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        applyAppTheme();
+    });
+
+    try {
+        // 1. ضبط حالة زر الناطق الصوتي
+        if (typeof isVoiceEnabled !== 'undefined' && !isVoiceEnabled) {
+            let vIcon = document.getElementById('voice-toggle-icon');
+            if (vIcon) {
+                vIcon.className = 'fas fa-toggle-off';
+                vIcon.style.color = '#ff4757';
+            }
+        }
+
+        // 🌟 ضبط حالة زر البصمة 🌟
+        if (typeof isBiometricEnabled !== 'undefined' && !isBiometricEnabled) {
+            let bIcon = document.getElementById('bio-toggle-icon');
+            if (bIcon) {
+                bIcon.className = 'fas fa-toggle-off';
+                bIcon.style.color = '#ff4757';
+            }
+        }
+
+        // 🌟 تشغيل وضع التيربو إذا كان مفعلاً 🌟
+        applyLiteMode();
+
+        // 2. تشغيل شاشة القفل
+        if (typeof initLockScreen === 'function') initLockScreen();
+
+        // 3. تحميل بيانات المستخدم وتوجيهه للشاشة المناسبة
+        if (typeof userId !== 'undefined') {
+            if (userId === MANAGER_ID && MANAGER_ID !== 0) {
+                document.getElementById('welcome-msg').innerText = getSmartGreeting("المدير . رهيب 👑");
+                applyRoleTheme('manager');
+                await showManagerScreen();
+            } else if (userId === ADMIN_ID && ADMIN_ID !== 0) {
+                document.getElementById('welcome-msg').innerText = getSmartGreeting("الوكيل وليد 👨‍💻");
+                applyRoleTheme('agent');
+                showAgentScreen();
+            } else if (userId > 0) {
+                document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+                await loadUserData(userId);
+            } else {
+                // ================= 🌟 شاشة الزائر (الطياري) 🌟 =================
+                document.getElementById('welcome-msg').innerText = getSmartGreeting("ضيفنا الكريم");
+                document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+                document.getElementById('visitor-screen').style.display = 'block';
+
+                let settingsBtn = document.getElementById('settings-btn');
+                if (settingsBtn) settingsBtn.style.display = 'none';
+
+                let cloudSync = document.getElementById('cloud-sync-status');
+                if (cloudSync) cloudSync.style.display = 'none';
+
+                let searchBtn = document.getElementById('search-btn');
+                if (searchBtn) searchBtn.style.display = 'none';
+
+                // 🌟 عرض محتوى الزائر الافتراضي فوراً (بدون انتظار السيرفر)
+                renderVisitorScreenDefault();
+
+                // محاولة جلب البيانات في الخلفية (بدون حظر الواجهة)
+                loadUserData(0).catch(e => console.log('Visitor data load failed:', e));
             }
 
-            // 🌟 ضبط حالة زر البصمة 🌟
-            if(typeof isBiometricEnabled !== 'undefined' && !isBiometricEnabled) {
-                let bIcon = document.getElementById('bio-toggle-icon');
-                if(bIcon) { bIcon.className = 'fas fa-toggle-off'; bIcon.style.color = '#ff4757'; }
+            if (userId > 0 && navigator.onLine) {
+                if (typeof fetchNotifications === 'function') fetchNotifications().catch(e => console.log(e));
             }
-            
-            // 🌟 تشغيل وضع التيربو إذا كان مفعلاً 🌟
-            applyLiteMode();
-            
-            // 2. تشغيل شاشة القفل
-            if(typeof initLockScreen === 'function') initLockScreen(); 
+        }
 
-            // 3. تحميل بيانات المستخدم وتوجيهه للشاشة المناسبة
-            if (typeof userId !== 'undefined') {
-                if (userId === MANAGER_ID && MANAGER_ID !== 0) {
-                    document.getElementById('welcome-msg').innerText = getSmartGreeting("المدير . رهيب 👑");
-                    applyRoleTheme('manager'); 
-                    await showManagerScreen();
-                } else if (userId === ADMIN_ID && ADMIN_ID !== 0) { 
-                    document.getElementById('welcome-msg').innerText = getSmartGreeting("الوكيل وليد 👨‍💻");
-                    applyRoleTheme('agent'); 
-                    showAgentScreen();
-                } else if (userId > 0) {
-                    document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
-                    await loadUserData(userId);
-                } else {
-                    document.getElementById('welcome-msg').innerText = getSmartGreeting("ضيفنا الكريم");
-                    document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
-                    document.getElementById('visitor-screen').style.display = 'block';
-                    
-                    let settingsBtn = document.getElementById('settings-btn');
-                    if(settingsBtn) settingsBtn.style.display = 'none';
-                    
-                    try { await loadUserData(0); } catch(e) {} 
+        // 4. إظهار أدوات الوكيل المتقدمة (للوكيل فقط)
+        if (typeof userId !== 'undefined' && userId === ADMIN_ID && ADMIN_ID !== 0) {
+            let fabMic = document.getElementById('fab-mic');
+            let fabCalc = document.getElementById('fab-calc');
+            let agentTools = document.getElementById('agent-advanced-tools');
+            let searchBtn = document.getElementById('search-btn');
+
+            if (fabMic) fabMic.style.display = 'flex';
+            if (fabCalc) fabCalc.style.display = 'flex';
+            if (agentTools) agentTools.style.display = 'flex';
+            if (searchBtn) searchBtn.style.display = 'flex';
+        }
+
+        // ================= التفاعل مع الروابط العميقة (Deep Linking) =================
+        if (window.Capacitor && window.Capacitor.Plugins.App) {
+            window.Capacitor.Plugins.App.addListener('appUrlOpen', data => {
+                console.log('🚀 تم فتح التطبيق عبر رابط عميق:', data.url);
+                try {
+                    let url = new URL(data.url);
+                    let action = url.searchParams.get('action');
+                    let clientId = url.searchParams.get('client_id');
+                    let orderId = url.searchParams.get('order_id');
+                    let actionId = url.searchParams.get('action_id');
+                    let replyText = url.searchParams.get('reply_text');
+                    let msgType = url.searchParams.get('msg_type') || 'support';
+                    let tripId = url.searchParams.get('trip_id');
+
+                    // ✅ تطبيع actionId (حساسية الأحرف)
+                    actionId = actionId ? actionId.toLowerCase().trim() : null;
+
+                    // ✅ التحقق من الأرقام (حماية من الحقن)
+                    let safeClientId = clientId && !isNaN(parseInt(clientId)) ? parseInt(clientId) : null;
+                    let safeOrderId = orderId && !isNaN(parseInt(orderId)) ? parseInt(orderId) : null;
+                    let safeTripId = tripId && !isNaN(parseInt(tripId)) ? parseInt(tripId) : null;
+
+                    let authToken = localStorage.getItem('auth_token');
+                    let deviceId = typeof getDeviceId === 'function' ? getDeviceId() : (localStorage.getItem('secure_device_id') || '');
+                    let serverUrl = (typeof SERVER_URL !== 'undefined' ? SERVER_URL : '');
+
+                    // ✅ درع مانع التكرار: نحفظ بصمة فريدة للحدث ونتجاهل المكرر خلال 5 ثوانٍ
+                    let eventKey = `${actionId || action || ''}_${safeClientId || ''}_${safeOrderId || ''}_${(replyText || '').substring(0, 20)}`;
+                    let lastEventKey = sessionStorage.getItem('lastDeepLinkEvent');
+                    let lastEventTime = parseInt(sessionStorage.getItem('lastDeepLinkTime') || '0');
+                    let now = Date.now();
+
+                    if (lastEventKey === eventKey && (now - lastEventTime) < 5000) {
+                        console.log('🛡️ تم تجاهل حدث مكرر (خلال 5 ثوانٍ):', eventKey);
+                        return;
+                    }
+                    sessionStorage.setItem('lastDeepLinkEvent', eventKey);
+                    sessionStorage.setItem('lastDeepLinkTime', String(now));
+
+                    // ✅ معالجة الرد المباشر من رابط URL
+                    if (actionId === 'reply' && safeClientId && replyText && authToken) {
+                        let fd = new FormData();
+                        fd.append('client_id', safeClientId);
+                        fd.append('message', replyText);
+                        fd.append('msg_type', msgType);
+                        fetch(serverUrl + '/api/chat/send', {
+                            method: 'POST',
+                            body: fd,
+                            headers: {
+                                'Authorization': 'Bearer ' + authToken,
+                                'X-Device-ID': deviceId
+                            }
+                        }).catch(e => console.log("Reply URL error:", e));
+                    }
+
+                    // ✅ معالجة رفض الطلب من رابط URL
+                    if (actionId === 'reject' && safeOrderId && authToken) {
+                        let fd = new FormData();
+                        fd.append('order_id', safeOrderId);
+                        fetch(serverUrl + '/api/reject_order', {
+                            method: 'POST',
+                            body: fd,
+                            headers: {
+                                'Authorization': 'Bearer ' + authToken,
+                                'X-Device-ID': deviceId
+                            }
+                        }).catch(e => console.log("Reject URL error:", e));
+                    }
+
+                    // ✅ معالجة الموافقة (توجيه لصفحة التسليم)
+                    if (actionId === 'approve' && safeOrderId) {
+                        if (typeof showToast === 'function')
+                            showToast("✅ تم اعتماد الطلب - يرجى تسليم الكروت من صفحة العمليات", "success");
+                        // التوجيه لصفحة التسليم
+                        if (typeof switchScreen === 'function') {
+                            setTimeout(() => switchScreen('agent-give-screen'), 500);
+                        }
+                        return; // لا نحفظ pendingDeepLink (لأننا وجّهنا يدوياً)
+                    }
+
+                    // ✅ حفظ pendingDeepLink للتوجيه (إن وُجد action)
+                    if (action) {
+                        sessionStorage.setItem('pendingDeepLink', JSON.stringify({
+                            route: action,
+                            client_id: safeClientId,
+                            order_id: safeOrderId,
+                            trip_id: safeTripId,
+                            actionId: actionId
+                        }));
+
+                        if (typeof window.executePendingDeepLink === 'function') {
+                            window.executePendingDeepLink();
+                        }
+                    }
+                } catch (e) {
+                    console.error("Deep Link Error:", e);
                 }
-                
-                if (userId > 0 && navigator.onLine) {
-                    if(typeof fetchNotifications === 'function') fetchNotifications().catch(e => console.log(e));
-                }
-            }
-            
-            // 4. إظهار أدوات الوكيل المتقدمة (للوكيل فقط)
-            if (typeof userId !== 'undefined' && userId === ADMIN_ID && ADMIN_ID !== 0) { 
-                let fabMic = document.getElementById('fab-mic');
-                let fabCalc = document.getElementById('fab-calc');
-                let agentTools = document.getElementById('agent-advanced-tools');
-                let searchBtn = document.getElementById('search-btn'); // السطر الجديد
-                
-                if(fabMic) fabMic.style.display = 'flex'; 
-                if(fabCalc) fabCalc.style.display = 'flex'; 
-                if(agentTools) agentTools.style.display = 'flex'; 
-                if(searchBtn) searchBtn.style.display = 'flex'; // السطر الجديد
-            }
+            });
+        }
 
-// ================= التفاعل مع الروابط العميقة (Deep Linking) =================
-if (window.Capacitor && window.Capacitor.Plugins.App) {
-    window.Capacitor.Plugins.App.addListener('appUrlOpen', data => {
-        console.log('🚀 تم فتح التطبيق عبر رابط عميق:', data.url);
-        try {
-            let url = new URL(data.url);
-            let action    = url.searchParams.get('action');
-            let clientId  = url.searchParams.get('client_id');
-            let orderId   = url.searchParams.get('order_id');
-            let actionId  = url.searchParams.get('action_id');
-            let replyText = url.searchParams.get('reply_text');
-            let msgType   = url.searchParams.get('msg_type') || 'support';
-            let tripId    = url.searchParams.get('trip_id');
-            
-            // ✅ تطبيع actionId (حساسية الأحرف)
-            actionId = actionId ? actionId.toLowerCase().trim() : null;
-            
-            // ✅ التحقق من الأرقام (حماية من الحقن)
-            let safeClientId = clientId && !isNaN(parseInt(clientId)) ? parseInt(clientId) : null;
-            let safeOrderId  = orderId  && !isNaN(parseInt(orderId))  ? parseInt(orderId)  : null;
-            let safeTripId   = tripId   && !isNaN(parseInt(tripId))   ? parseInt(tripId)   : null;
-            
-            let authToken = localStorage.getItem('auth_token');
-            let deviceId  = typeof getDeviceId === 'function' ? getDeviceId() : (localStorage.getItem('secure_device_id') || '');
-            let serverUrl = (typeof SERVER_URL !== 'undefined' ? SERVER_URL : '');
-            
-            // ✅ درع مانع التكرار: نحفظ بصمة فريدة للحدث ونتجاهل المكرر خلال 5 ثوانٍ
-            let eventKey = `${actionId || action || ''}_${safeClientId || ''}_${safeOrderId || ''}_${(replyText || '').substring(0, 20)}`;
-            let lastEventKey = sessionStorage.getItem('lastDeepLinkEvent');
-            let lastEventTime = parseInt(sessionStorage.getItem('lastDeepLinkTime') || '0');
+        // ================= التفاعل مع اختصارات التطبيق والإشعارات (Deep Links) =================
+        setTimeout(() => {
+            // 🛡️ في APK: استقالة كاملة (appUrlOpen يتولى كل شيء)
+            const isAPK = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+            if (isAPK) return;
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const action = urlParams.get('action');
+            const targetClientId = urlParams.get('client_id');
+            const orderId = urlParams.get('order_id');
+            const actionId = urlParams.get('action_id');
+            const replyText = urlParams.get('reply_text');
+
+            // 🛡️ درع منع التكرار
+            let eventKey = `url_${actionId || action || ''}_${targetClientId || ''}_${orderId || ''}_${(replyText || '').substring(0, 20)}`;
+            let lastKey = sessionStorage.getItem('lastUrlHandlerKey');
+            let lastTime = parseInt(sessionStorage.getItem('lastUrlHandlerTime') || '0');
             let now = Date.now();
-            
-            if (lastEventKey === eventKey && (now - lastEventTime) < 5000) {
-                console.log('🛡️ تم تجاهل حدث مكرر (خلال 5 ثوانٍ):', eventKey);
+
+            if (lastKey === eventKey && (now - lastTime) < 5000) {
+                console.log('🛡️ تجاهل URL handler مكرر:', eventKey);
                 return;
             }
-            sessionStorage.setItem('lastDeepLinkEvent', eventKey);
-            sessionStorage.setItem('lastDeepLinkTime', String(now));
-            
-            // ✅ معالجة الرد المباشر من رابط URL
-            if (actionId === 'reply' && safeClientId && replyText && authToken) {
+            sessionStorage.setItem('lastUrlHandlerKey', eventKey);
+            sessionStorage.setItem('lastUrlHandlerTime', String(now));
+
+            if (actionId === 'reply' && targetClientId && replyText) {
                 let fd = new FormData();
-                fd.append('client_id', safeClientId);
+                fd.append('client_id', targetClientId);
                 fd.append('message', replyText);
-                fd.append('msg_type', msgType);
-                fetch(serverUrl + '/api/chat/send', {
-                    method: 'POST', body: fd,
-                    headers: { 'Authorization': 'Bearer ' + authToken, 'X-Device-ID': deviceId }
-                }).catch(e => console.log("Reply URL error:", e));
+                fd.append('msg_type', 'support');
+                fetch((typeof SERVER_URL !== 'undefined' ? SERVER_URL : '') + '/api/chat/send', {
+                    method: 'POST',
+                    body: fd,
+                    headers: {
+                        'Authorization': 'Bearer ' + localStorage.getItem('auth_token'),
+                        'X-Device-ID': typeof getDeviceId === 'function' ? getDeviceId() : localStorage.getItem('secure_device_id')
+                    }
+                }).catch(e => console.log("URL reply error:", e));
             }
-            
-            // ✅ معالجة رفض الطلب من رابط URL
-            if (actionId === 'reject' && safeOrderId && authToken) {
+
+            if (actionId === 'reject' && orderId) {
                 let fd = new FormData();
-                fd.append('order_id', safeOrderId);
-                fetch(serverUrl + '/api/reject_order', {
-                    method: 'POST', body: fd,
-                    headers: { 'Authorization': 'Bearer ' + authToken, 'X-Device-ID': deviceId }
-                }).catch(e => console.log("Reject URL error:", e));
+                fd.append('order_id', orderId);
+                fetch((typeof SERVER_URL !== 'undefined' ? SERVER_URL : '') + '/api/reject_order', {
+                    method: 'POST',
+                    body: fd,
+                    headers: {
+                        'Authorization': 'Bearer ' + localStorage.getItem('auth_token'),
+                        'X-Device-ID': typeof getDeviceId === 'function' ? getDeviceId() : localStorage.getItem('secure_device_id')
+                    }
+                }).catch(e => console.log("URL reject error:", e));
             }
-            
-            // ✅ معالجة الموافقة (توجيه لصفحة التسليم)
-            if (actionId === 'approve' && safeOrderId) {
-                if (typeof showToast === 'function') 
-                    showToast("✅ تم اعتماد الطلب - يرجى تسليم الكروت من صفحة العمليات", "success");
-                // التوجيه لصفحة التسليم
-                if (typeof switchScreen === 'function') {
-                    setTimeout(() => switchScreen('agent-give-screen'), 500);
-                }
-                return; // لا نحفظ pendingDeepLink (لأننا وجّهنا يدوياً)
+
+            // ✅ معالجة الموافقة (توجيه لصفحة التسليم) - جديد
+            if (actionId === 'approve' && orderId) {
+                if (typeof showToast === 'function')
+                    showToast("✅ تم اعتماد الطلب - يرجى تسليم الكروت", "success");
+                setTimeout(() => {
+                    if (typeof switchScreen === 'function') switchScreen('agent-give-screen');
+                }, 500);
+                // تنظيف الرابط
+                window.history.replaceState({}, document.title, window.location.pathname);
+                return; // لا نحفظ pendingDeepLink (وجّهنا يدوياً)
             }
-            
-            // ✅ حفظ pendingDeepLink للتوجيه (إن وُجد action)
+
             if (action) {
-                sessionStorage.setItem('pendingDeepLink', JSON.stringify({ 
-                    route: action, 
-                    client_id: safeClientId, 
-                    order_id: safeOrderId,
-                    trip_id: safeTripId,   // ✅ أضفنا trip_id
-                    actionId: actionId
+                console.log("🚀 [PWA] رابط عميق:", action);
+                sessionStorage.setItem('pendingDeepLink', JSON.stringify({
+                    route: action,
+                    client_id: targetClientId,
+                    order_id: orderId,
+                    actionId: actionId,
+                    reply_text: replyText
                 }));
-                
+
                 if (typeof window.executePendingDeepLink === 'function') {
                     window.executePendingDeepLink();
                 }
             }
-        } catch (e) { console.error("Deep Link Error:", e); }
-    });
-}
 
-// ================= التفاعل مع اختصارات التطبيق والإشعارات (Deep Links) =================
-setTimeout(() => {              
-    // 🛡️ في APK: استقالة كاملة (appUrlOpen يتولى كل شيء)
-    const isAPK = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
-    if (isAPK) return;
-    
-    const urlParams = new URLSearchParams(window.location.search);
-    const action         = urlParams.get('action');
-    const targetClientId = urlParams.get('client_id'); 
-    const orderId        = urlParams.get('order_id'); 
-    const actionId       = urlParams.get('action_id'); 
-    const replyText      = urlParams.get('reply_text'); 
-    
-    // 🛡️ درع منع التكرار
-    let eventKey = `url_${actionId || action || ''}_${targetClientId || ''}_${orderId || ''}_${(replyText || '').substring(0, 20)}`;
-    let lastKey  = sessionStorage.getItem('lastUrlHandlerKey');
-    let lastTime = parseInt(sessionStorage.getItem('lastUrlHandlerTime') || '0');
-    let now      = Date.now();
-    
-    if (lastKey === eventKey && (now - lastTime) < 5000) {
-        console.log('🛡️ تجاهل URL handler مكرر:', eventKey);
-        return;
-    }
-    sessionStorage.setItem('lastUrlHandlerKey', eventKey);
-    sessionStorage.setItem('lastUrlHandlerTime', String(now));
-    
-    if (actionId === 'reply' && targetClientId && replyText) {
-        let fd = new FormData();
-        fd.append('client_id', targetClientId);
-        fd.append('message', replyText);
-        fd.append('msg_type', 'support');
-        fetch((typeof SERVER_URL !== 'undefined' ? SERVER_URL : '') + '/api/chat/send', {
-            method: 'POST', body: fd, headers: { 
-                'Authorization': 'Bearer ' + localStorage.getItem('auth_token'),
-                'X-Device-ID': typeof getDeviceId === 'function' ? getDeviceId() : localStorage.getItem('secure_device_id')
+            if (action || actionId) {
+                window.history.replaceState({}, document.title, window.location.pathname);
             }
-        }).catch(e => console.log("URL reply error:", e));
-    }
-    
-    if (actionId === 'reject' && orderId) {
-        let fd = new FormData();
-        fd.append('order_id', orderId);
-        fetch((typeof SERVER_URL !== 'undefined' ? SERVER_URL : '') + '/api/reject_order', {
-            method: 'POST', body: fd, headers: { 
-                'Authorization': 'Bearer ' + localStorage.getItem('auth_token'),
-                'X-Device-ID': typeof getDeviceId === 'function' ? getDeviceId() : localStorage.getItem('secure_device_id')
-            }
-        }).catch(e => console.log("URL reject error:", e));
-    }
-
-    // ✅ معالجة الموافقة (توجيه لصفحة التسليم) - جديد
-    if (actionId === 'approve' && orderId) {
-        if (typeof showToast === 'function') 
-            showToast("✅ تم اعتماد الطلب - يرجى تسليم الكروت", "success");
-        setTimeout(() => {
-            if (typeof switchScreen === 'function') switchScreen('agent-give-screen');
         }, 500);
-        // تنظيف الرابط
-        window.history.replaceState({}, document.title, window.location.pathname);
-        return; // لا نحفظ pendingDeepLink (وجّهنا يدوياً)
-    }
 
-    if (action) {
-        console.log("🚀 [PWA] رابط عميق:", action);
-        sessionStorage.setItem('pendingDeepLink', JSON.stringify({ 
-            route: action, 
-            client_id: targetClientId, 
-            order_id: orderId,
-            actionId: actionId,
-            reply_text: replyText
-        }));
-        
-        if (typeof window.executePendingDeepLink === 'function') {
-            window.executePendingDeepLink();
-        }
-    }
-    
-    if (action || actionId) {
-        window.history.replaceState({}, document.title, window.location.pathname);
-    }
-}, 500);
+        // ===============================================================================
 
-            // ===============================================================================
-
-        } catch (error) {
-            console.error("خطأ أثناء التحميل:", error);
-            document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
-            let visitorScreen = document.getElementById('visitor-screen');
-            if(visitorScreen) visitorScreen.style.display = 'block';
-        }
-    });
+    } catch (error) {
+        console.error("خطأ أثناء التحميل:", error);
+        document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+        let visitorScreen = document.getElementById('visitor-screen');
+        if (visitorScreen) visitorScreen.style.display = 'block';
+        // 🌟 عرض محتوى الزائر الافتراضي عند حدوث خطأ
+        if (typeof renderVisitorScreenDefault === 'function') renderVisitorScreenDefault();
+    }
+});
 
     // ================= الآلة الحاسبة الذكية (محدثة وآمنة 100% بدون Function أو eval) =================
     let calcExpression = ""; 
@@ -7014,75 +7097,76 @@ async function fetchClientPermission(clientId) {
         setTimeout(initSwipeToClose, 1000);
     });
     
-     // ================= دالة جلب بيانات المستخدم (محدثة ومحمية من التعليق والطرد) =================
-    async function loadUserData(idToLoad, isSoftUpdate = false) {
-        if (!navigator.onLine) {
-            let cachedData = await localforage.getItem(`cached_user_data_${idToLoad}`);
-            if (cachedData) {
-                showToast("أنت تعمل الآن في وضع الأوفلاين (بيانات محفوظة)", "warning");
-                processUserData(cachedData); // localforage يفك تشفير JSON تلقائياً
-                return;
+ // ================= دالة جلب بيانات المستخدم (محدثة ومحمية من التعليق والطرد) =================
+async function loadUserData(idToLoad, isSoftUpdate = false) {
+    // 🌟 حالة الأوفلاين
+    if (!navigator.onLine) {
+        let cachedData = await localforage.getItem(`cached_user_data_${idToLoad}`);
+        if (cachedData) {
+            showToast("أنت تعمل الآن في وضع الأوفلاين (بيانات محفوظة)", "warning");
+            processUserData(cachedData);
+            return;
+        } else {
+            showToast("لا يوجد إنترنت ولا توجد بيانات محفوظة مسبقاً!", "error");
+            document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+            let visitorScreen = document.getElementById('visitor-screen');
+            if(visitorScreen) visitorScreen.style.display = 'block';
+            // 🌟 عرض محتوى الزائر الافتراضي عند الأوفلاين
+            renderVisitorScreenDefault();
+            return;
+        }
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000); // 🌟 إعطاء السيرفر 60 ثانية ليستيقظ
+
+    try {
+        // 🌟 الإصلاح الجذري للـ APK: إضافة SERVER_URL للرابط
+        let response = await fetch(`${SERVER_URL}/api/user_data/${idToLoad}?_t=${Date.now()}`, {
+            signal: controller.signal,
+            headers: {
+                'Authorization': 'Bearer ' + localStorage.getItem('auth_token'),
+                'X-Device-ID': getDeviceId(), // 👈 السطر السحري الذي كان مفقوداً
+                'Cache-Control': 'no-cache',
+                'Pragma': 'no-cache'
+            }
+        });
+        clearTimeout(timeoutId);
+
+        if (response.status === 401) {
+            throw new Error("Unauthorized");
+        }
+        if (!response.ok) throw new Error("Server Error: " + response.status);
+
+        let data = await response.json();
+        if (data.status === 'success') {
+            // 🌟 التعديل هنا: استخدام localforage للحفظ السريع 🌟
+            await localforage.setItem(`cached_user_data_${idToLoad}`, data);
+            processUserData(data);
+        } else {
+            throw new Error(data.message);
+        }
+    } catch (e) {
+        clearTimeout(timeoutId);
+        console.error("Error fetching user data:", e);
+
+        let cachedData = await localforage.getItem(`cached_user_data_${idToLoad}`);
+        if (cachedData) {
+            processUserData(cachedData);
+        } else {
+            if (e.message === "Unauthorized") {
+                if (typeof logout === 'function') logout();
             } else {
-                showToast("لا يوجد إنترنت ولا توجد بيانات محفوظة مسبقاً!", "error");
+                showToast("تعذر الاتصال بالسيرفر!", "error");
                 document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
                 let visitorScreen = document.getElementById('visitor-screen');
                 if(visitorScreen) visitorScreen.style.display = 'block';
-                return;
-            }
-        }
-
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 60000); // 🌟 إعطاء السيرفر 60 ثانية ليستيقظ
-
-        try {
-            // 🌟 الإصلاح الجذري للـ APK: إضافة SERVER_URL للرابط
-            let response = await fetch(`${SERVER_URL}/api/user_data/${idToLoad}?_t=${Date.now()}`, { 
-                signal: controller.signal,
-                headers: { 
-                    'Authorization': 'Bearer ' + localStorage.getItem('auth_token'),
-                    'X-Device-ID': getDeviceId(), // 👈 السطر السحري الذي كان مفقوداً
-                    'Cache-Control': 'no-cache',
-                    'Pragma': 'no-cache'
-                }
-            });
-            
-            clearTimeout(timeoutId);
-            
-            if (response.status === 401) {
-                throw new Error("Unauthorized");
-            }
-            
-            if (!response.ok) throw new Error("Server Error: " + response.status);
-            
-            let data = await response.json();
-            
-            if (data.status === 'success') {
-                // 🌟 التعديل هنا: استخدام localforage للحفظ السريع 🌟
-                await localforage.setItem(`cached_user_data_${idToLoad}`, data);
-                processUserData(data);
-            } else {
-                throw new Error(data.message);
-            }
-            
-        } catch (e) { 
-            clearTimeout(timeoutId);
-            console.error("Error fetching user data:", e); 
-            
-            let cachedData = await localforage.getItem(`cached_user_data_${idToLoad}`);
-            if (cachedData) {
-                processUserData(cachedData);
-            } else {
-                if (e.message === "Unauthorized") {
-                    if (typeof logout === 'function') logout();
-                } else {
-                    showToast("تعذر الاتصال بالسيرفر!", "error");
-                    document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
-                    let visitorScreen = document.getElementById('visitor-screen');
-                    if(visitorScreen) visitorScreen.style.display = 'block';
-                }
+                // 🌟 عرض محتوى الزائر الافتراضي عند فشل الاتصال
+                renderVisitorScreenDefault();
             }
         }
     }
+}
 
     // متغيرات عامة لحفظ حالة الخدمات
     let clientTelecomStatus = 'off';
@@ -10495,7 +10579,7 @@ async function viewAvailableCash() {
         let data = await res.json();
         
         if(data.status === 'success') {
-            // 🌟 حساب الإجمالي من الحقلين المنفصلين
+            // ?? حساب الإجمالي من الحقلين المنفصلين
             let cardsCash = parseFloat(data.cards_cash || 0);
             let telecomCash = parseFloat(data.telecom_cash || 0);
             let totalCash = cardsCash + telecomCash;
