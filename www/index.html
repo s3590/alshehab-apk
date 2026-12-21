@@ -9303,9 +9303,15 @@ async function issueActivationCode(clientId) {
         window.location.href = window.location.pathname + "?clear=" + new Date().getTime();
     }
 
-    // ================= ميزة وضع التخفي (Ghost Mode) للمدير =================
-    let originalManagerId = null; // لحفظ آيدي المدير للعودة لاحقاً
-    let isReadOnlyMode = false; // 🌟 درع الحماية (وضع المشاهدة فقط)
+// ================= ميزة وضع التخفي (Ghost Mode) للمدير =================
+let originalManagerId = null; // لحفظ آيدي المدير للعودة لاحقاً
+let isReadOnlyMode = false; // 🌟 درع الحماية (وضع المشاهدة فقط)
+
+// 🌟 متغيرات لحفظ الحالة الأصلية للوكيل/المدير قبل التخفي
+let originalAuthToken = null;
+let originalUserRole = null;
+let originalCashierName = null;
+let originalCashierPerms = null;
 
     // 🌟 الحارس الأمني الذكي: يسمح بالتنقل ويمنع التنفيذ
     document.addEventListener('click', function(e) {
@@ -9348,145 +9354,202 @@ async function issueActivationCode(clientId) {
     }, true);
 
     async function activateGhostMode(directTargetId = null) {
-        let targetId = directTargetId;
-        
-        if (!targetId) {
-                showToast("⏳ جاري جلب البيانات...", "warning");
-                try {
-                    let res = await safeGet('/api/network_data');
-                    let data = await res.json();
-                    if (data.status === 'success') {
-                        let optionsList = []; // تم إزالة الزائر من هنا
-                        
-                        data.clients.forEach(c => {
-                            optionsList.push({ value: c.user_id.toString(), text: `🏪 ${c.name}`, icon: 'fa-store', color: '#00d2ff' });
-                        });
-                        
-                        targetId = await smartSelect("اختر الحساب للتخفي", optionsList);
-                        if (!targetId) return;
-                    }
-            } catch (e) {
-                return showToast("خطأ في الاتصال", "error");
+    let targetId = directTargetId;
+    
+    if (!targetId) {
+        showToast("⏳ جاري جلب البيانات...", "warning");
+        try {
+            // جلب البقالات
+            let res = await safeGet('/api/network_data');
+            let data = await res.json();
+            let optionsList = [];
+            
+            if (data.status === 'success' && data.clients) {
+                data.clients.forEach(c => {
+                    optionsList.push({ value: c.user_id.toString(), text: `🏪 ${c.name}`, icon: 'fa-store', color: '#00d2ff' });
+                });
             }
+            
+            // 🌟 جلب المناديب أيضاً لإضافتهم للقائمة
+            let subsFd = new FormData();
+            subsFd.append('action', 'get');
+            let subsRes = await safeFetch('/api/manage_sub_agents', subsFd);
+            if (subsRes.status === 'success' && subsRes.sub_agents) {
+                subsRes.sub_agents.forEach(s => {
+                    optionsList.push({ value: s.user_id.toString(), text: `🛵 ${s.name} (مندوب)`, icon: 'fa-user-tie', color: '#f5af19' });
+                });
+            }
+            
+            targetId = await smartSelect("اختر الحساب للتخفي فيه", optionsList);
+            if (!targetId) return;
+        } catch (e) {
+            return showToast("خطأ في الاتصال", "error");
         }
+    }
+    
+    // حالة المدير أو الزائر (كما كانت)
+    if (targetId === "0" || targetId === MANAGER_ID.toString()) {
+        originalManagerId = userId;
+        originalAuthToken = localStorage.getItem('auth_token');
+        userId = parseInt(targetId);
+        if (originalManagerId === MANAGER_ID && targetId !== MANAGER_ID.toString()) {
+            isReadOnlyMode = true;
+        }
+        playSound('success');
+        let roleName = targetId === "0" ? "زائر" : "المدير العام";
+        showToast(`تم الدخول متخفياً كـ: ${roleName}`, "success");
+        _createGhostExitButton();
+        document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+        let agentNav = document.getElementById('agent-bottom-nav');
+        if(agentNav) agentNav.style.display = 'none';
+        if (targetId === "0") {
+            document.getElementById('visitor-screen').style.display = 'block';
+            loadUserData(0);
+        } else if (targetId === MANAGER_ID.toString()) {
+            document.getElementById('welcome-msg').innerText = getSmartGreeting("المدير . رهيب 👑");
+            applyRoleTheme('manager'); 
+            showManagerScreen();
+        }
+        return;
+    }
+
+    showToast("👻 جاري تفعيل وضع التخفي...", "warning");
+    
+    try {
+        let response = await safeGet(`/api/ghost_mode/${targetId}`);
+        let data = await response.json();
         
-        if (targetId === "0" || targetId === MANAGER_ID.toString()) {
+        if (data.status === 'success') {
+            // 🌟 1. حفظ الحالة الأصلية للوكيل قبل التخفي
             originalManagerId = userId;
+            originalAuthToken = localStorage.getItem('auth_token');
+            originalUserRole = localStorage.getItem('user_role');
+            originalCashierName = localStorage.getItem('cashier_name');
+            originalCashierPerms = localStorage.getItem('cashier_perms');
+            
             userId = parseInt(targetId);
             
-            // 🌟 تفعيل درع الحماية إذا كان المدير هو من يتخفى في حساب غيره
-            if (originalManagerId === MANAGER_ID && targetId !== MANAGER_ID.toString()) {
+            // 🌟 2. السحر هنا: استبدال التوكن بالتوكن المؤقت الخاص بالمندوب/العميل
+            if (data.ghost_token) {
+                localStorage.setItem('auth_token', data.ghost_token);
+            }
+            
+            // 🌟 3. تحديث صلاحيات الواجهة لتتطابق مع حساب المندوب
+            localStorage.setItem('user_role', data.role);
+            if (data.role === 'sub_agent') {
+                localStorage.setItem('cashier_name', data.cashier_name || data.name);
+                localStorage.setItem('cashier_perms', JSON.stringify(data.perms || {}));
+            } else if (data.role === 'client') {
+                localStorage.removeItem('cashier_name');
+                localStorage.removeItem('cashier_perms');
+            }
+            
+            // 🌟 تفعيل درع الحماية إذا كان المدير هو من يتخفى
+            if (originalManagerId === MANAGER_ID) {
                 isReadOnlyMode = true;
             }
             
             playSound('success');
+            let roleLabel = data.role === 'sub_agent' ? '🛵 مندوب' : '🏪 بقالة';
+            showToast(`تم الدخول متخفياً كـ: ${data.name} (${roleLabel})`, "success");
             
-            let roleName = targetId === "0" ? "زائر" : "المدير العام";
-            showToast(`تم الدخول متخفياً كـ: ${roleName}`, "success");
+            _createGhostExitButton();
             
-            let exitGhostBtn = document.createElement('div');
-            exitGhostBtn.id = "exit-ghost-btn";
-            exitGhostBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> خروج من التخفي';
-            exitGhostBtn.style.cssText = "position:fixed; top:10px; right:10px; background:#ff4757; color:white; padding:8px 15px; border-radius:20px; font-weight:bold; z-index:999999; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.5);";
-            exitGhostBtn.onclick = exitGhostMode;
-            document.body.appendChild(exitGhostBtn);
+            // 🌟 4. إعادة رسم الواجهة بناءً على بيانات المندوب الجديدة
+            processUserData(data);
             
-            document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+            // إخفاء شريط الوكيل السفلي
             let agentNav = document.getElementById('agent-bottom-nav');
             if(agentNav) agentNav.style.display = 'none';
             
-            if (targetId === "0") {
-                document.getElementById('visitor-screen').style.display = 'block';
-                loadUserData(0);
-            } else if (targetId === MANAGER_ID.toString()) {
-                document.getElementById('welcome-msg').innerText = getSmartGreeting("المدير . رهيب 👑");
-                applyRoleTheme('manager'); 
-                showManagerScreen();
-            }
-            return;
+        } else {
+            showToast(data.message, "error");
         }
-
-        showToast("👻 جاري تفعيل وضع التخفي...", "warning");
-        
-        try {
-            let response = await safeGet(`/api/ghost_mode/${targetId}`);
-            let data = await response.json();
-            
-            if (data.status === 'success') {
-                originalManagerId = userId;
-                userId = parseInt(targetId);
-                
-                // 🌟 تفعيل درع الحماية إذا كان المدير هو من يتخفى
-                if (originalManagerId === MANAGER_ID) {
-                    isReadOnlyMode = true;
-                }
-                
-                playSound('success');
-                showToast(`تم الدخول متخفياً كـ: ${data.name}`, "success");
-                
-                let exitGhostBtn = document.createElement('div');
-                exitGhostBtn.id = "exit-ghost-btn";
-                exitGhostBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> خروج من التخفي';
-                exitGhostBtn.style.cssText = "position:fixed; top:10px; right:10px; background:#ff4757; color:white; padding:8px 15px; border-radius:20px; font-weight:bold; z-index:999999; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.5);";
-                exitGhostBtn.onclick = exitGhostMode;
-                document.body.appendChild(exitGhostBtn);
-                
-                // 🌟 التعديل السحري: استخدام دالة processUserData الجاهزة بدلاً من تكرار الكود! 🌟
-                processUserData(data);
-                
-                // إخفاء شريط الوكيل السفلي
-                let agentNav = document.getElementById('agent-bottom-nav');
-                if(agentNav) agentNav.style.display = 'none';
-                
-            } else {
-                showToast(data.message, "error");
-            }
-        } catch (e) {
-            showToast("خطأ في الاتصال.", "error");
-        }
+    } catch (e) {
+        showToast("خطأ في الاتصال.", "error");
     }
+}
+
+// دالة مساعدة لإنشاء زر الخروج من التخفي
+function _createGhostExitButton() {
+    let oldBtn = document.getElementById('exit-ghost-btn');
+    if (oldBtn) oldBtn.remove();
     
-    function exitGhostMode() {
-        if (originalManagerId) {
-            userId = originalManagerId;
-            originalManagerId = null;
-            isReadOnlyMode = false; // 🌟 إيقاف درع الحماية عند الخروج لتعود الصلاحيات
-            
-            let btn = document.getElementById('exit-ghost-btn');
-            if(btn) btn.remove();
+    let exitGhostBtn = document.createElement('div');
+    exitGhostBtn.id = "exit-ghost-btn";
+    exitGhostBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> خروج من التخفي';
+    exitGhostBtn.style.cssText = "position:fixed; top:10px; right:10px; background:#ff4757; color:white; padding:8px 15px; border-radius:20px; font-weight:bold; z-index:999999; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.5);";
+    exitGhostBtn.onclick = exitGhostMode;
+    document.body.appendChild(exitGhostBtn);
+}
 
-            playSound('click');
-
-            // 👇 إغلاق كل الشاشات إجبارياً لمنع التداخل 👇
-            document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
-            
-            let telecomDash = document.getElementById('telecom-dashboard');
-            if(telecomDash) telecomDash.style.display = 'none';
-            
-            let physicalApp = document.getElementById('physical-app-container');
-            if(physicalApp) physicalApp.style.display = 'none';
-            
-            let clientTelecomNav = document.getElementById('telecom-client-bottom-nav');
-            if(clientTelecomNav) clientTelecomNav.style.display = 'none';
-
-            // 🌟 الإصلاح الجذري: إخفاء المنصة العائمة للعميل عند خروج الوكيل 🌟
-            let clientFloatingDock = document.getElementById('client-floating-dock');
-            if(clientFloatingDock) clientFloatingDock.style.display = 'none';
-
-            // فحص نوع الحساب الأصلي للعودة للشاشة الصحيحة
-            if (userId === MANAGER_ID) {
-                showToast("تم العودة لشخصية المدير العام 👑", "success");
-                applyRoleTheme('manager');
-                document.getElementById('welcome-msg').innerText = getSmartGreeting("المدير . رهيب 👑");
-                showManagerScreen();
-            } else if (userId === ADMIN_ID) {
-                showToast("تم العودة لشخصية الوكيل المعتمد 👨‍💻", "success");
-                applyRoleTheme('agent');
-                document.getElementById('welcome-msg').innerText = getSmartGreeting("الوكيل وليد 👨‍💻");
-                showAgentScreen();
-            }
+ function exitGhostMode() {
+    if (originalManagerId) {
+        // 🔑 استعادة التوكن الأصلي (مهم جداً!)
+        if (originalAuthToken) {
+            localStorage.setItem('auth_token', originalAuthToken);
+            originalAuthToken = null;
+        }
+        
+        userId = originalManagerId;
+        originalManagerId = null;
+        isReadOnlyMode = false;
+        
+        // 🌟 استعادة الـ role والصلاحيات الأصلية
+        if (originalUserRole) {
+            localStorage.setItem('user_role', originalUserRole);
+        }
+        if (originalCashierPerms) {
+            localStorage.setItem('cashier_perms', originalCashierPerms);
+        } else {
+            localStorage.removeItem('cashier_perms');
+        }
+        if (originalCashierName) {
+            localStorage.setItem('cashier_name', originalCashierName);
+        } else {
+            localStorage.removeItem('cashier_name');
+        }
+        
+        // تصفير المتغيرات
+        originalUserRole = null;
+        originalCashierPerms = null;
+        originalCashierName = null;
+        
+        let btn = document.getElementById('exit-ghost-btn');
+        if(btn) btn.remove();
+        playSound('click');
+        
+        // إغلاق كل الشاشات
+        document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+        let telecomDash = document.getElementById('telecom-dashboard');
+        if(telecomDash) telecomDash.style.display = 'none';
+        let physicalApp = document.getElementById('physical-app-container');
+        if(physicalApp) physicalApp.style.display = 'none';
+        let clientTelecomNav = document.getElementById('telecom-client-bottom-nav');
+        if(clientTelecomNav) clientTelecomNav.style.display = 'none';
+        let clientFloatingDock = document.getElementById('client-floating-dock');
+        if(clientFloatingDock) clientFloatingDock.style.display = 'none';
+        
+        // العودة للشاشة الأصلية
+        if (userId === MANAGER_ID) {
+            showToast("تم العودة لشخصية المدير العام 👑", "success");
+            applyRoleTheme('manager');
+            document.getElementById('welcome-msg').innerText = getSmartGreeting("المدير . رهيب 👑");
+            showManagerScreen();
+        } else if (userId === ADMIN_ID) {
+            showToast("تم العودة لشخصية الوكيل المعتمد 👨‍💻", "success");
+            applyRoleTheme('agent');
+            document.getElementById('welcome-msg').innerText = getSmartGreeting("الوكيل وليد 👨‍💻");
+            showAgentScreen();
+        }
+        
+        // 🌟 إعادة اتصال WebSocket بالتوكن الأصلي
+        if (typeof appSocket !== 'undefined' && appSocket) {
+            appSocket.close();
+            setTimeout(() => initWebSocket(), 500);
         }
     }
+}
 
 async function agentGhostMode() {
     showToast("⏳ جاري جلب الحسابات المتاحة للتخفي...", "warning");
