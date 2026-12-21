@@ -44,6 +44,7 @@ jobs:
 
       - name: Install Dependencies
         run: |
+          set -Eeuo pipefail
           npm install --legacy-peer-deps
 
       - name: Validate required Capacitor packages
@@ -262,6 +263,33 @@ jobs:
           fi
           if ! grep -q "com.google.firebase.crashlytics" android/app/build.gradle; then
             printf 'apply plugin: "com.google.firebase.crashlytics"\n' >> android/app/build.gradle
+          fi
+
+      - name: 🚀 Upgrade Android SDK versions to 35
+        run: |
+          set -Eeuo pipefail
+          echo '🔧 ترقية targetSdkVersion و compileSdk إلى 35...'
+          
+          if [ -f android/app/build.gradle ]; then
+            # تحديث compileSdk
+            sed -i -E 's/compileSdk[[:space:]]+[0-9]+/compileSdk 35/g' android/app/build.gradle
+            sed -i -E 's/compileSdkVersion[[:space:]]+[0-9]+/compileSdkVersion 35/g' android/app/build.gradle
+            
+            # تحديث targetSdk
+            sed -i -E 's/targetSdk[[:space:]]+[0-9]+/targetSdk 35/g' android/app/build.gradle
+            sed -i -E 's/targetSdkVersion[[:space:]]+[0-9]+/targetSdkVersion 35/g' android/app/build.gradle
+            
+            # تحديث minSdk إلى 23
+            sed -i -E 's/minSdk[[:space:]]+[0-9]+/minSdk 23/g' android/app/build.gradle
+            sed -i -E 's/minSdkVersion[[:space:]]+[0-9]+/minSdkVersion 23/g' android/app/build.gradle
+            
+            echo '✅ تم تحديث SDK versions في build.gradle'
+            
+            # عرض القيم المحدّثة للتأكد
+            echo '--- القيم الحالية في build.gradle ---'
+            grep -E '(compileSdk|targetSdk|minSdk)' android/app/build.gradle || true
+          else
+            echo '⚠️ android/app/build.gradle غير موجود'
           fi
 
       - name: Configure Android version and manifest
