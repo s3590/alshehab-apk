@@ -9530,47 +9530,68 @@ async function activateGhostMode(directTargetId = null) {
 }
 
 async function agentGhostMode() {
-    showToast("⏳ جاري جلب الحسابات المتاحة للتخفي...", "warning");
+    showToast("⏳ جاري جلب الحسابات...", "warning");
     try {
-        // 1. جلب قائمة البقالات (كما هو موجود)
         let res = await safeGet('/api/network_data');
         let data = await res.json();
+        
+        // 🌟 تشخيص: اعرض في الكونسول ما تم جلبه
+        console.log("🔍 بيانات الشبكة:", data);
         
         let selectionList = [
             { value: MANAGER_ID.toString(), text: "👑 حساب المدير العام", icon: 'fa-crown', color: 'gold' },
             { value: "0", text: "👤 الزائر (الطياري)", icon: 'fa-user-secret', color: '#aaa' }
         ];
-
-        // إضافة البقالات للقائمة
-        if (data.status === 'success' && data.clients.length > 0) {
-            data.clients.forEach(c => {
-                selectionList.push({ value: c.user_id, text: `🏪 ${c.name} (بقالة)`, icon: 'fa-store', color: '#00d2ff' });
-            });
-        }
-
-        // 2. جلب قائمة المناديب وإضافتها لنفس القائمة
-        let fd = new FormData();
-        fd.append('action', 'get');
-        let subsData = await safeFetch('/api/manage_sub_agents', fd);
         
-        if (subsData && subsData.status === 'success' && subsData.sub_agents.length > 0) {
-            subsData.sub_agents.forEach(s => {
-                selectionList.push({ value: s.user_id, text: `🛵 ${s.name} (مندوب)`, icon: 'fa-user-tie', color: '#f5af19' });
+        // إضافة البقالات
+        if (data.status === 'success' && data.clients && data.clients.length > 0) {
+            console.log("✅ عدد البقالات:", data.clients.length);
+            data.clients.forEach(c => {
+                selectionList.push({ 
+                    value: c.user_id, 
+                    text: `🏪 ${c.name} (بقالة)`, 
+                    icon: 'fa-store', 
+                    color: '#00d2ff' 
+                });
             });
+        } else {
+            console.warn("⚠️ لا توجد بقالات!");
         }
-
-        // 3. عرض القائمة الموحدة للاختيار
-        let targetId = await smartSelect("اختر الحساب للدخول إليه متخفياً", selectionList);
+        
+        // إضافة المناديب
+        try {
+            let fd = new FormData();
+            fd.append('action', 'get');
+            let subsRes = await safeFetch('/api/manage_sub_agents', fd);
+            console.log("🔍 بيانات المناديب:", subsRes);
+            
+            if (subsRes && subsRes.status === 'success' && subsRes.sub_agents && subsRes.sub_agents.length > 0) {
+                console.log("✅ عدد المناديب:", subsRes.sub_agents.length);
+                subsRes.sub_agents.forEach(s => {
+                    selectionList.push({ 
+                        value: s.user_id, 
+                        text: `🛵 ${s.name} (مندوب)`, 
+                        icon: 'fa-user-tie', 
+                        color: '#f5af19' 
+                    });
+                });
+            }
+        } catch (subErr) {
+            console.error("❌ خطأ في جلب المناديب:", subErr);
+        }
+        
+        console.log("📋 القائمة النهائية:", selectionList.length, "عنصر");
+        
+        let targetId = await smartSelect("اختر الحساب للتخفي", selectionList);
         if (!targetId) return;
         
-        // 4. تفعيل وضع التخفي للحساب المختار
-        activateGhostMode(targetId); 
-        
+        activateGhostMode(targetId);
     } catch (e) {
-        console.error(e);
-        showToast("خطأ في الاتصال", "error");
+        console.error("❌ خطأ عام:", e);
+        showToast("خطأ: " + e.message, "error");
     }
 }
+
 
     // ================= 1. نظام تثبيت التطبيق (PWA Install) =================
     let deferredPrompt;
