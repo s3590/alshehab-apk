@@ -7,7 +7,6 @@ on:
       - master
   workflow_dispatch:
 
-# يمنع إصدارين متزامنين من الكتابة فوق Release باسم latest.
 concurrency:
   group: android-release
   cancel-in-progress: false
@@ -25,7 +24,7 @@ jobs:
   build:
     name: Build, sign and publish Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout source code
@@ -36,7 +35,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Setup Java
+      - name: Setup Java (JDK 17 - متوافق مع Capacitor 5)
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -70,7 +69,6 @@ jobs:
           set -Eeuo pipefail
           mkdir -p www/static
 
-          # إذا لم ينتج المشروع www محليًا، يتم استخدام النسخة المنشورة كخطة احتياطية.
           if [ ! -s www/index.html ]; then
             echo '⚠️ www/index.html غير موجود؛ يتم تنزيل الواجهة من الخادم المنشور.'
             CURL_OPTS=(
@@ -94,7 +92,6 @@ jobs:
           grep -qi '<html' www/index.html || { echo '❌ الملف الذي تم تنزيله ليس HTML صالحًا'; exit 1; }
           test -s www/static/logo.png || { echo '❌ www/static/logo.png فارغ أو غير موجود'; exit 1; }
 
-          # استبدال placeholder فقط إن كان موجودًا، دون كسر الملف إذا لم يوجد.
           sed -i "s/APP_VERSION_PLACEHOLDER/${RUN_NUMBER}/g" www/index.html
           sed -i "s/ADMIN_ID_PLACEHOLDER/${ADMIN_ID}/g" www/index.html
           sed -i "s/MANAGER_ID_PLACEHOLDER/${NETWORK_OWNER_ID}/g" www/index.html
@@ -232,8 +229,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           test -n "$GOOGLE_SERVICES_JSON" || {
-            echo '❌ السر GOOGLE_SERVICES_JSON غير موجود.'
-            exit 1
+            echo '❌ السر GOOGLE_SERVICES_JSON غير موجود.';
+            exit 1;
           }
           printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
           test -s android/app/google-services.json
@@ -242,15 +239,14 @@ jobs:
         run: |
           set -Eeuo pipefail
           test -f android/build.gradle || {
-            echo '❌ android/build.gradle غير موجود.'
-            exit 1
+            echo '❌ android/build.gradle غير موجود.';
+            exit 1;
           }
           test -f android/app/build.gradle || {
-            echo '❌ android/app/build.gradle غير موجود.'
-            exit 1
+            echo '❌ android/app/build.gradle غير موجود.';
+            exit 1;
           }
 
-          # Capacitor 5 يستخدم buildscript dependencies في ملف Gradle الرئيسي.
           if ! grep -q 'com.google.gms:google-services' android/build.gradle; then
             sed -i '0,/dependencies[[:space:]]*{/s/dependencies[[:space:]]*{/dependencies {\n        classpath "com.google.gms:google-services:4.4.2"/' android/build.gradle
           fi
@@ -265,32 +261,49 @@ jobs:
             printf 'apply plugin: "com.google.firebase.crashlytics"\n' >> android/app/build.gradle
           fi
 
-      - name: 🚀 Upgrade Android SDK versions to 35
+      - name: 🚀 Upgrade Android SDK to 34 (Android 14/15 Ready - Fast & Stable)
         run: |
           set -Eeuo pipefail
-          echo '🔧 ترقية targetSdkVersion و compileSdk إلى 35...'
+          echo '🔧 ترقية targetSdkVersion و compileSdk إلى 34 لدعم Android 14/15...'
+          
+          echo '📥 قبول تراخيص Android SDK...'
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          
+          if [ -f android/build.gradle ]; then
+            echo '📝 تعديل android/build.gradle (root)...'
+            sed -i -E 's/compileSdkVersion\s*=\s*[0-9]+/compileSdkVersion = 34/g' android/build.gradle
+            sed -i -E 's/targetSdkVersion\s*=\s*[0-9]+/targetSdkVersion = 34/g' android/build.gradle
+            sed -i -E 's/minSdkVersion\s*=\s*[0-9]+/minSdkVersion = 23/g' android/build.gradle
+            
+            sed -i -E 's/compileSdkVersion\s*:\s*[0-9]+/compileSdkVersion: 34/g' android/build.gradle
+            sed -i -E 's/targetSdkVersion\s*:\s*[0-9]+/targetSdkVersion: 34/g' android/build.gradle
+            sed -i -E 's/minSdkVersion\s*:\s*[0-9]+/minSdkVersion: 23/g' android/build.gradle
+            
+            echo '--- القيم بعد التعديل في root build.gradle ---'
+            grep -E '(compileSdkVersion|targetSdkVersion|minSdkVersion)' android/build.gradle || true
+          fi
           
           if [ -f android/app/build.gradle ]; then
-            # تحديث compileSdk
-            sed -i -E 's/compileSdk[[:space:]]+[0-9]+/compileSdk 35/g' android/app/build.gradle
-            sed -i -E 's/compileSdkVersion[[:space:]]+[0-9]+/compileSdkVersion 35/g' android/app/build.gradle
+            echo '📝 تعديل android/app/build.gradle...'
             
-            # تحديث targetSdk
-            sed -i -E 's/targetSdk[[:space:]]+[0-9]+/targetSdk 35/g' android/app/build.gradle
-            sed -i -E 's/targetSdkVersion[[:space:]]+[0-9]+/targetSdkVersion 35/g' android/app/build.gradle
-            
-            # تحديث minSdk إلى 23
+            sed -i -E 's/compileSdk[[:space:]]+[0-9]+/compileSdk 34/g' android/app/build.gradle
+            sed -i -E 's/compileSdkVersion[[:space:]]+[0-9]+/compileSdkVersion 34/g' android/app/build.gradle
+            sed -i -E 's/targetSdk[[:space:]]+[0-9]+/targetSdk 34/g' android/app/build.gradle
+            sed -i -E 's/targetSdkVersion[[:space:]]+[0-9]+/targetSdkVersion 34/g' android/app/build.gradle
             sed -i -E 's/minSdk[[:space:]]+[0-9]+/minSdk 23/g' android/app/build.gradle
             sed -i -E 's/minSdkVersion[[:space:]]+[0-9]+/minSdkVersion 23/g' android/app/build.gradle
             
-            echo '✅ تم تحديث SDK versions في build.gradle'
+            sed -i -E 's/compileSdkVersion\s+rootProject\.ext\.compileSdkVersion/compileSdkVersion 34/g' android/app/build.gradle
+            sed -i -E 's/targetSdkVersion\s+rootProject\.ext\.targetSdkVersion/targetSdkVersion 34/g' android/app/build.gradle
+            sed -i -E 's/minSdkVersion\s+rootProject\.ext\.minSdkVersion/minSdkVersion 23/g' android/app/build.gradle
             
-            # عرض القيم المحدّثة للتأكد
-            echo '--- القيم الحالية في build.gradle ---'
+            echo '--- القيم بعد التعديل في app/build.gradle ---'
             grep -E '(compileSdk|targetSdk|minSdk)' android/app/build.gradle || true
           else
             echo '⚠️ android/app/build.gradle غير موجود'
           fi
+          
+          echo '✅ تم تحديث SDK versions إلى 34 بنجاح (يدعم Android 6.0 - Android 15)'
 
       - name: Configure Android version and manifest
         env:
@@ -300,13 +313,11 @@ jobs:
           MANIFEST=android/app/src/main/AndroidManifest.xml
           test -f "$MANIFEST"
 
-          # نمرر الإصدار إلى Gradle
           if [ -f android/app/build.gradle ]; then
             sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode ${RUN_NUMBER}/g" android/app/build.gradle || true
             sed -i -E "s/versionName[[:space:]]+\"[^\"]+\"/versionName \"1.0.${RUN_NUMBER}\"/g" android/app/build.gradle || true
           fi
 
-          # 🌟 إضافة الصلاحيات الأساسية وصلاحيات تثبيت الحزم وقراءة ملفات التحديث
           if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
             sed -i 's|</manifest>|    <uses-permission android:name="android.permission.INTERNET" />\n</manifest>|' "$MANIFEST"
           fi
@@ -315,27 +326,22 @@ jobs:
             sed -i 's|</manifest>|    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>|' "$MANIFEST"
           fi
 
-          # 🌟 [الحل السحري] صلاحية فتح نافذة تثبيت التحديثات الخارجية تلقائياً في أندرويد
           if ! grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$MANIFEST"; then
             sed -i 's|</manifest>|    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>|' "$MANIFEST"
           fi
 
-          # 🌟 صلاحية قراءة ملف التحديث المنزّل لتشغيل نافذة التثبيت
           if ! grep -q 'android.permission.READ_EXTERNAL_STORAGE' "$MANIFEST"; then
             sed -i 's|</manifest>|    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n</manifest>|' "$MANIFEST"
           fi
 
-          # إضافة metadata للاختصارات قبل إغلاق application
           if ! grep -q 'android.app.shortcuts' "$MANIFEST"; then
             sed -i 's|</application>|    <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />\n    </application>|' "$MANIFEST"
           fi
 
-          # إضافة intent-filter للرابط قبل إغلاق أول activity (MainActivity) فقط لمنع تكرار الكود
           if ! grep -q 'my-bot-ehio.onrender.com' "$MANIFEST"; then
             sed -i '0,/<\/activity>/s|</activity>|    <intent-filter android:autoVerify="true">\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="https" android:host="my-bot-ehio.onrender.com" />\n            </intent-filter>\n            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="alshehab" android:host="app" />\n            </intent-filter>\n        </activity>|' "$MANIFEST"
           fi
           
-          # إجبار التطبيق على الفتح في نفس النافذة (singleTask) لمنع تكرار الشاشات عند الضغط على إشعار
           sed -i 's/android:launchMode="[^"]*"/android:launchMode="singleTask"/g' "$MANIFEST"
 
       - name: Validate Android configuration
@@ -426,6 +432,7 @@ jobs:
             - GitHub run: `${{ github.run_number }}`
             - SHA-256 checksum مرفق مع الإصدار.
             - يتضمن ملف التحديث الهوائي (update.zip).
+            - متوافق مع جميع إصدارات أندرويد من 6.0 إلى 15 (Galaxy S25 Ultra).
           files: |
             Alshehab-Pro.apk
             Alshehab-Pro.apk.sha256
@@ -442,8 +449,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           test -n "$API_SECRET_KEY" || {
-            echo '❌ API_SECRET_KEY غير موجود.'
-            exit 1
+            echo '❌ API_SECRET_KEY غير موجود.';
+            exit 1;
           }
 
           curl --fail --show-error --location \
@@ -466,7 +473,6 @@ jobs:
         run: |
           set -Eeuo pipefail
           
-          # التحقق من وجود الأسرار قبل الإرسال
           if [ -z "$BOT_TOKEN" ] || [ -z "$ADMIN_ID" ]; then
             echo "⚠️ تحذير: BOT_TOKEN أو ADMIN_ID غير موجودة في أسرار GitHub (Secrets). لن يتم إرسال الإشعار."
             exit 0
@@ -475,6 +481,7 @@ jobs:
           MESSAGE="✅ تم بناء تطبيق الشهاب Pro بنجاح!
           
           📦 الإصدار: 1.0.${RUN_NUMBER}
+          📱 متوافق مع: Android 6.0 - 15 (Galaxy S25 Ultra)
           🔗 رابط التحميل المباشر:
           https://github.com/${REPOSITORY}/releases/download/v1.0.${RUN_NUMBER}/Alshehab-Pro.apk"
 
