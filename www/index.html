@@ -1678,9 +1678,10 @@ body.embed-mode {
 <span style="background: rgba(245, 175, 25, 0.15); color: #f5af19; border: 1px solid rgba(245, 175, 25, 0.4); font-size: 10px; font-weight: bold; padding: 3px 10px; border-radius: 20px;">👨‍💻 خاص بالوكيل</span>
 </div>
 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-<button id="live-monitor-btn" class="btn vip-glow" style="grid-column: span 2; width: 100%; font-size: 14px; color: #000; background: linear-gradient(to right, #ffa502, #ff6348); font-weight: bold; padding: 12px;" onclick="openLiveMonitor()">
-<i class="fas fa-satellite-dish"></i> 🛰️ لوحة المراقبة اللحظية
+<button id="live-monitor-btn" class="btn vip-glow" style="grid-column: span 2; width: 100%; font-size: 14px; color: #fff; background: linear-gradient(to right, #ffa502, #ff6348); font-weight: bold; padding: 12px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.3);" onclick="openLiveMonitor()">
+    <i class="fas fa-satellite-dish"></i> 🛰️ لوحة المراقبة اللحظية
 </button>
+
 <button class="btn" style="grid-column: span 2; width: 100%; font-size: 12px; color: #38ef7d; border: 1px solid #38ef7d; background: rgba(56, 239, 125, 0.1); font-weight: bold; padding: 10px;" onclick="openPendingConfirmations()">
     <i class="fas fa-hand-holding-usd"></i> 📥 تأكيد استلام كاش المناديب
 </button>
@@ -1696,9 +1697,10 @@ body.embed-mode {
     <button class="btn btn-outline" style="width: 100%; margin-top: 10px; font-size: 13px; color: #8e2de2; border-color: #8e2de2;" onclick="agentGhostMode()"><i class="fas fa-mask"></i> دخول لحساب عميل (تخفي)</button>
 
 <!-- 🛵 أزرار المندوب (تظهر بحسب الصلاحيات) -->
-<button id="sub-agent-trips-btn" class="btn vip-glow" style="width: 100%; margin-top: 10px; font-size: 14px; color: #000; background: linear-gradient(to right, #00d2ff, #3a7bd5); font-weight: bold; padding: 12px; display: none;" onclick="openSubAgentTrips()">
+<button id="sub-agent-trips-btn" class="btn vip-glow" style="width: 100%; margin-top: 10px; font-size: 14px; color: #fff; background: linear-gradient(to right, #00d2ff, #3a7bd5); font-weight: bold; padding: 12px; display: none; text-shadow: 0 2px 4px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.3);" onclick="openSubAgentTrips()">
     <i class="fas fa-route"></i> 🛵 رحلاتي الميدانية
 </button>
+    
 
 <button id="sub-agent-create-trip-btn" class="btn" style="width: 100%; margin-top: 8px; font-size: 13px; color: #38ef7d; border: 1px solid #38ef7d; background: rgba(56, 239, 125, 0.1); font-weight: bold; padding: 10px; display: none;" onclick="subAgentCreateTripSelf()">
     <i class="fas fa-plus-circle"></i> ➕ فتح رحلة جديدة بنفسي
@@ -9350,40 +9352,44 @@ async function issueActivationCode(clientId) {
 async function activateGhostMode(directTargetId = null) {
     let targetId = directTargetId;
     if (!targetId) {
-        showToast("⏳ جاري جلب البيانات...", "warning");
+        showToast("⏳ جاري جلب الحسابات...", "warning");
         try {
             let res = await safeGet('/api/network_data');
             let data = await res.json();
+            let selectionList = [
+                { value: MANAGER_ID.toString(), text: "👑 حساب المدير العام", icon: 'fa-crown', color: 'gold' },
+                { value: "0", text: "👤 الزائر (الطياري)", icon: 'fa-user-secret', color: '#aaa' }
+            ];
             if (data.status === 'success') {
-                let optionsList = [];
                 data.clients.forEach(c => {
-                    optionsList.push({ value: c.user_id.toString(), text: `🏪 ${c.name}`, icon: 'fa-store', color: '#00d2ff' });
+                    selectionList.push({ value: c.user_id, text: `🏪 ${c.name} (بقالة)`, icon: 'fa-store', color: '#00d2ff' });
                 });
-                
-                // 🌟 إضافة المناديب للقائمة
+            }
+            try {
                 let fd = new FormData();
                 fd.append('action', 'get');
                 let subsData = await safeFetch('/api/manage_sub_agents', fd);
-                if (subsData && subsData.status === 'success' && subsData.sub_agents.length > 0) {
+                if (subsData && subsData.status === 'success' && subsData.sub_agents) {
                     subsData.sub_agents.forEach(s => {
-                        optionsList.push({ value: s.user_id.toString(), text: `🛵 ${s.name} (مندوب)`, icon: 'fa-user-tie', color: '#f5af19' });
+                        if (s.account_status !== 'deleted') {
+                            selectionList.push({ value: s.user_id, text: `🛵 ${s.name} (مندوب)`, icon: 'fa-user-tie', color: '#f5af19' });
+                        }
                     });
                 }
-                
-                targetId = await smartSelect("اختر الحساب للتخفي", optionsList);
-                if (!targetId) return;
-            }
+            } catch(e) {}
+            
+            targetId = await smartSelect("اختر الحساب للتخفي", selectionList);
+            if (!targetId) return;
         } catch (e) {
             return showToast("خطأ في الاتصال", "error");
         }
     }
     
-    // ================= حالة الدخول لحساب المدير أو الزائر =================
+    // ================= حالة المدير أو الزائر =================
     if (targetId === "0" || targetId === MANAGER_ID.toString()) {
         originalManagerId = userId;
         userId = parseInt(targetId);
         
-        // 🌟 المدير فقط: تفعيل درع الحماية (وضع المشاهدة)
         if (originalManagerId === MANAGER_ID && targetId !== MANAGER_ID.toString()) {
             isReadOnlyMode = true;
         }
@@ -9392,15 +9398,8 @@ async function activateGhostMode(directTargetId = null) {
         let roleName = targetId === "0" ? "زائر" : "المدير العام";
         showToast(`تم الدخول متخفياً كـ: ${roleName}`, "success");
         
-        // إنشاء زر الخروج
-        let exitGhostBtn = document.createElement('div');
-        exitGhostBtn.id = "exit-ghost-btn";
-        exitGhostBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> خروج من التخفي';
-        exitGhostBtn.style.cssText = "position:fixed; top:10px; right:10px; background:#ff4757; color:white; padding:8px 15px; border-radius:20px; font-weight:bold; z-index:999999; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.5);";
-        exitGhostBtn.onclick = exitGhostMode;
-        document.body.appendChild(exitGhostBtn);
+        _createExitGhostButton();
         
-        // إخفاء الشاشات
         document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
         let agentNav = document.getElementById('agent-bottom-nav');
         if(agentNav) agentNav.style.display = 'none';
@@ -9416,7 +9415,7 @@ async function activateGhostMode(directTargetId = null) {
         return;
     }
     
-    // ================= حالة الدخول لحساب بقالة أو مندوب =================
+    // ================= حالة البقالة أو المندوب =================
     showToast("👻 جاري تفعيل وضع التخفي...", "warning");
     try {
         let response = await safeGet(`/api/ghost_mode/${targetId}`);
@@ -9425,41 +9424,70 @@ async function activateGhostMode(directTargetId = null) {
             originalManagerId = userId;
             userId = parseInt(targetId);
             
-            // 🌟 المدير فقط: تفعيل درع الحماية (وضع المشاهدة)
             if (originalManagerId === MANAGER_ID) {
                 isReadOnlyMode = true;
-            }
-            
-            // 🌟🌟🌟 الحل الجذري: حفظ user_role الأصلي وتغييره للمندوب 🌟🌟🌟
-            window._originalUserRole = localStorage.getItem('user_role');
-            window._originalPerms = localStorage.getItem('cashier_perms');
-            
-            // إذا كان الحساب المستهدف مندوب، نغير user_role
-            if (data.role === 'sub_agent') {
-                localStorage.setItem('user_role', 'sub_agent');
-                // حفظ صلاحيات المندوب الحقيقية
-                if (data.perms) {
-                    localStorage.setItem('cashier_perms', JSON.stringify(data.perms));
-                }
             }
             
             playSound('success');
             showToast(`تم الدخول متخفياً كـ: ${data.name}`, "success");
             
-            // إنشاء زر الخروج
-            let exitGhostBtn = document.createElement('div');
-            exitGhostBtn.id = "exit-ghost-btn";
-            exitGhostBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> خروج من التخفي';
-            exitGhostBtn.style.cssText = "position:fixed; top:10px; right:10px; background:#ff4757; color:white; padding:8px 15px; border-radius:20px; font-weight:bold; z-index:999999; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.5);";
-            exitGhostBtn.onclick = exitGhostMode;
-            document.body.appendChild(exitGhostBtn);
+            _createExitGhostButton();
             
-            // إخفاء شريط الوكيل السفلي
             let agentNav = document.getElementById('agent-bottom-nav');
             if(agentNav) agentNav.style.display = 'none';
             
-            // 🌟 معالجة البيانات حسب الدور
-            processUserData(data);
+            let telecomNav = document.getElementById('telecom-bottom-nav');
+            if(telecomNav) telecomNav.style.display = 'none';
+            let telecomClientNav = document.getElementById('telecom-client-bottom-nav');
+            if(telecomClientNav) telecomClientNav.style.display = 'none';
+            let telecomDash = document.getElementById('telecom-dashboard');
+            if(telecomDash) telecomDash.style.display = 'none';
+            
+            // 🌟🌟🌟 الحل الجذري: معالجة حسب الدور 🌟🌟🌟
+            if (data.role === 'client') {
+                let clientDock = document.getElementById('client-floating-dock');
+                if(clientDock) clientDock.style.display = 'flex';
+                
+                document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+                
+                let lobbyScreen = document.getElementById('client-lobby-screen');
+                if(lobbyScreen) lobbyScreen.style.display = 'block';
+                
+                document.getElementById('welcome-msg').innerText = getSmartGreeting(data.name + " 🏪");
+                applyRoleTheme('client');
+                
+                _processGhostClientData(data);
+                
+            } else if (data.role === 'sub_agent') {
+                // 🛵 حالة المندوب: إظهار شريط الوكيل السفلي + شاشة الوكيل
+                let agentNav = document.getElementById('agent-bottom-nav');
+                if(agentNav) agentNav.style.display = 'flex';
+                
+                document.getElementById('welcome-msg').innerText = getSmartGreeting(data.name + " 🛵 (مندوب)");
+                applyRoleTheme('agent');
+                
+                // 🌟🌟🌟 الحل الجذري: حفظ صلاحيات الوكيل الأصلية وتطبيق صلاحيات المندوب 🌟🌟🌟
+                window._originalUserRole = localStorage.getItem('user_role');
+                window._originalPerms = localStorage.getItem('cashier_perms');
+                window._originalAuthToken = localStorage.getItem('auth_token');
+                
+                // تحديث user_role إلى sub_agent
+                localStorage.setItem('user_role', 'sub_agent');
+                
+                // 🌟🌟🌟 الأهم: تحديث صلاحيات المندوب في الذاكرة 🌟🌟🌟
+                if (data.perms) {
+                    localStorage.setItem('cashier_perms', JSON.stringify(data.perms));
+                    console.log("✅ [Ghost Mode] تم تحديث صلاحيات المندوب:", Object.keys(data.perms));
+                } else {
+                    console.warn("⚠️ [Ghost Mode] لم تُرجع الصلاحيات من السيرفر!");
+                }
+                
+                // فتح شاشة الوكيل (ستطبق صلاحيات المندوب تلقائياً)
+                showAgentScreen();
+                
+            } else {
+                processUserData(data);
+            }
         } else {
             showToast(data.message, "error");
         }
@@ -9468,64 +9496,223 @@ async function activateGhostMode(directTargetId = null) {
     }
 }
 
- function exitGhostMode() {
-    if (originalManagerId) {
-        userId = originalManagerId;
-        originalManagerId = null;
-        isReadOnlyMode = false;
+// 🌟 دالة مساعدة لمعالجة بيانات البقالة في وضع التخفي
+function _processGhostClientData(data) {
+    let cardsDebt = parseFloat(data.debt) || 0;
+    let telecomDebt = parseFloat(data.telecom_debt) || 0;
+    let telecomBalance = parseFloat(data.telecom_balance) || 0;
+    let totalDebt = cardsDebt + telecomDebt;
+    
+    let totalDebtEl = document.getElementById('unified-total-debt');
+    if(totalDebtEl) totalDebtEl.innerHTML = fmtNum(totalDebt) + " <span style='font-size: 14px;'>ريال</span>";
+    
+    let cardsDebtEl = document.getElementById('unified-cards-debt');
+    if(cardsDebtEl) cardsDebtEl.innerText = fmtNum(cardsDebt) + " ريال";
+    
+    let telecomDebtEl = document.getElementById('unified-telecom-debt');
+    if(telecomDebtEl) telecomDebtEl.innerText = fmtNum(telecomDebt) + " ريال";
+    
+    let telecomBalanceEl = document.getElementById('unified-telecom-balance');
+    if(telecomBalanceEl) telecomBalanceEl.innerText = fmtNum(telecomBalance) + " ريال";
+    
+    let showTelecom = (originalManagerId === ADMIN_ID || originalManagerId === 999999);
+    let telecomDebtBox = document.getElementById('telecom-debt-box');
+    let telecomBalanceBox = document.getElementById('telecom-balance-box');
+    if (telecomDebtBox) telecomDebtBox.style.display = showTelecom ? 'block' : 'none';
+    if (telecomBalanceBox) telecomBalanceBox.style.display = showTelecom ? 'block' : 'none';
+    
+    let limit = data.credit_limit || 50000;
+    let percentage = (cardsDebt / limit) * 100;
+    let progressBar = document.getElementById('debt-progress');
+    if(progressBar) {
+        progressBar.style.width = Math.min(percentage, 100) + "%";
+        if(percentage > 80) progressBar.style.background = "#ff4757";
+        else if(percentage > 50) progressBar.style.background = "#ffa502";
+        else progressBar.style.background = "#3cbab2";
+    }
+    
+    let clientLimitEl = document.getElementById('client-limit');
+    if(clientLimitEl) clientLimitEl.innerText = fmtNum(limit);
+    
+    let dailyProfitEl = document.getElementById('client-daily-profit');
+    if(dailyProfitEl && data.today_profit !== undefined) dailyProfitEl.innerText = fmtNum(data.today_profit) + " ريال";
+    let monthlyProfitEl = document.getElementById('client-monthly-profit');
+    if(monthlyProfitEl && data.current_month_profit !== undefined) monthlyProfitEl.innerText = fmtNum(data.current_month_profit) + " ريال";
+    
+    let lobbyContainer = document.getElementById('lobby-buttons-container');
+    if (lobbyContainer) {
+        let lobbyHtml = "";
         
-        // 🌟🌟🌟 استعادة user_role الأصلي 🌟🌟🌟
-        if (window._originalUserRole) {
-            localStorage.setItem('user_role', window._originalUserRole);
-            delete window._originalUserRole;
-        }
-        if (window._originalPerms) {
-            localStorage.setItem('cashier_perms', window._originalPerms);
-            delete window._originalPerms;
+        let ecardStatus = data.ecard_status || 'off';
+        if (ecardStatus === 'on') {
+            lobbyHtml += `
+            <div onclick="clientExtractECard()" class="native-card card-ecard">
+                <div class="icon-box"><i class="fas fa-wifi"></i></div>
+                <div class="text-box">
+                    <h3>الكروت الإلكترونية</h3>
+                    <p>استخراج فوري لأرقام كروت الشبكة 💎</p>
+                </div>
+            </div>`;
         } else {
-            localStorage.removeItem('cashier_perms');
+            lobbyHtml += `
+            <div onclick="requestServiceActivation('سحب الكروت الإلكترونية')" class="native-card card-locked">
+                <div class="icon-box"><i class="fas fa-lock"></i></div>
+                <div class="text-box">
+                    <h3>الكروت الإلكترونية (مقفلة)</h3>
+                    <p>الخدمة غير مفعلة. <b style="color:#ff4757;">اضغط لطلب التفعيل</b></p>
+                </div>
+            </div>`;
         }
         
-        let btn = document.getElementById('exit-ghost-btn');
-        if(btn) btn.remove();
-        playSound('click');
-        
-        // 👇 إغلاق كل الشاشات إجبارياً لمنع التداخل 👇
-        document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
-        let telecomDash = document.getElementById('telecom-dashboard');
-        if(telecomDash) telecomDash.style.display = 'none';
-        let physicalApp = document.getElementById('physical-app-container');
-        if(physicalApp) physicalApp.style.display = 'none';
-        let clientTelecomNav = document.getElementById('telecom-client-bottom-nav');
-        if(clientTelecomNav) clientTelecomNav.style.display = 'none';
-        let clientFloatingDock = document.getElementById('client-floating-dock');
-        if(clientFloatingDock) clientFloatingDock.style.display = 'none';
-        let agentBottomNav = document.getElementById('agent-bottom-nav');
-        if(agentBottomNav) agentBottomNav.style.display = 'none';
-        
-        // فحص نوع الحساب الأصلي للعودة للشاشة الصحيحة
-        if (userId === MANAGER_ID) {
-            showToast("تم العودة لشخصية المدير العام 👑", "success");
-            applyRoleTheme('manager');
-            document.getElementById('welcome-msg').innerText = getSmartGreeting("المدير . رهيب 👑");
-            showManagerScreen();
-        } else if (userId === ADMIN_ID) {
-            showToast("تم العودة لشخصية الوكيل المعتمد 👨‍💻", "success");
-            applyRoleTheme('agent');
-            document.getElementById('welcome-msg').innerText = getSmartGreeting("الوكيل وليد 👨‍💻");
-            
-            // 🌟 الإصلاح الجذري: استدعاء showAgentScreen مع تأخير + fallback 👇
-            setTimeout(() => {
-                try {
-                    showAgentScreen();
-                } catch(e) {
-                    console.error("Error in showAgentScreen:", e);
-                    document.getElementById('agent-main-screen').style.display = 'block';
-                    let bottomNav = document.getElementById('agent-bottom-nav');
-                    if(bottomNav) bottomNav.style.display = 'flex';
-                }
-            }, 150);
+        let physStatus = data.physical_status || 'on';
+        let hasInventory = data.inventory && data.inventory.length > 0;
+        if (physStatus === 'on' && (hasInventory || cardsDebt > 0)) {
+            lobbyHtml += `
+            <div onclick="openPhysicalApp()" class="native-card card-physical">
+                <div class="icon-box"><i class="fas fa-ticket-alt"></i></div>
+                <div class="text-box">
+                    <h3>مخزون الكروت الورقية</h3>
+                    <p>إدارة وبيع كروت الخدش 🎟️</p>
+                </div>
+            </div>`;
+        } else {
+            lobbyHtml += `
+            <div onclick="requestServiceActivation('الكروت الورقية')" class="native-card card-locked">
+                <div class="icon-box"><i class="fas fa-lock"></i></div>
+                <div class="text-box">
+                    <h3>الكروت الورقية (مقفلة)</h3>
+                    <p>القسم مقفل. <b style="color:#ff4757;">اضغط لطلب التفعيل</b></p>
+                </div>
+            </div>`;
         }
+        
+        if (originalManagerId === ADMIN_ID || originalManagerId === 999999) {
+            if (data.telecom_status === 'on') {
+                lobbyHtml += `
+                <div onclick="telecomApp.showDashboard('client-lobby-screen')" class="native-card card-telecom">
+                    <div class="icon-box"><i class="fas fa-bolt"></i></div>
+                    <div class="text-box">
+                        <h3>الخدمات الإلكترونية</h3>
+                        <p>شحن فوري رصيد وباقات ⚡</p>
+                    </div>
+                </div>`;
+            } else {
+                lobbyHtml += `
+                <div onclick="requestServiceActivation('شحن الرصيد والباقات')" class="native-card card-locked">
+                    <div class="icon-box"><i class="fas fa-lock"></i></div>
+                    <div class="text-box">
+                        <h3>الخدمات الإلكترونية (مقفلة)</h3>
+                        <p>اضغط لطلب التفعيل</p>
+                    </div>
+                </div>`;
+            }
+        }
+        
+        lobbyContainer.innerHTML = lobbyHtml;
+    }
+    
+    let invHtml = "";
+    if(data.inventory && data.inventory.length > 0) {
+        data.inventory.forEach(item => {
+            invHtml += generateCardHTML(item, `selectClientCard(this, '${item.card_type}')`);
+        });
+    } else {
+        invHtml = "<div style='color:#aaa; padding:10px; text-align:center; width:100%;'>لا يوجد كروت في عهدتك حالياً</div>";
+    }
+    let invScroll = document.getElementById('client-inv-scroll');
+    if(invScroll) invScroll.innerHTML = invHtml;
+}
+
+// 🌟 دالة مساعدة لإنشاء زر الخروج
+function _createExitGhostButton() {
+    let oldBtn = document.getElementById('exit-ghost-btn');
+    if(oldBtn) oldBtn.remove();
+    
+    let exitGhostBtn = document.createElement('div');
+    exitGhostBtn.id = "exit-ghost-btn";
+    exitGhostBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> خروج من التخفي';
+    exitGhostBtn.style.cssText = "position:fixed; top:10px; right:10px; background:#ff4757; color:white; padding:8px 15px; border-radius:20px; font-weight:bold; z-index:999999; cursor:pointer; box-shadow:0 4px 10px rgba(0,0,0,0.5);";
+    exitGhostBtn.onclick = exitGhostMode;
+    document.body.appendChild(exitGhostBtn);
+}
+
+ function exitGhostMode() {
+    if (!originalManagerId) {
+        showToast("لا يوجد حساب أصلي للعودة إليه", "error");
+        return;
+    }
+    
+    userId = originalManagerId;
+    originalManagerId = null;
+    isReadOnlyMode = false;
+    
+    // 🌟🌟🌟 استعادة صلاحيات الوكيل الأصلية 🌟🌟🌟
+    if (window._originalUserRole) {
+        localStorage.setItem('user_role', window._originalUserRole);
+        delete window._originalUserRole;
+    }
+    if (window._originalPerms) {
+        localStorage.setItem('cashier_perms', window._originalPerms);
+        delete window._originalPerms;
+    } else {
+        localStorage.removeItem('cashier_perms');
+    }
+    if (window._originalAuthToken) {
+        localStorage.setItem('auth_token', window._originalAuthToken);
+        delete window._originalAuthToken;
+    }
+    
+    let btn = document.getElementById('exit-ghost-btn');
+    if(btn) btn.remove();
+    playSound('click');
+    
+    document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+    
+    let telecomDash = document.getElementById('telecom-dashboard');
+    if(telecomDash) telecomDash.style.display = 'none';
+    
+    let physicalApp = document.getElementById('physical-app-container');
+    if(physicalApp) physicalApp.style.display = 'none';
+    
+    let clientTelecomNav = document.getElementById('telecom-client-bottom-nav');
+    if(clientTelecomNav) clientTelecomNav.style.display = 'none';
+    
+    let clientFloatingDock = document.getElementById('client-floating-dock');
+    if(clientFloatingDock) clientFloatingDock.style.display = 'none';
+    
+    let agentBottomNav = document.getElementById('agent-bottom-nav');
+    if(agentBottomNav) agentBottomNav.style.display = 'none';
+    
+    let telecomBottomNav = document.getElementById('telecom-bottom-nav');
+    if(telecomBottomNav) telecomBottomNav.style.display = 'none';
+    
+    if (userId === MANAGER_ID) {
+        showToast("تم العودة لشخصية المدير العام 👑", "success");
+        applyRoleTheme('manager');
+        document.getElementById('welcome-msg').innerText = getSmartGreeting("المدير . رهيب 👑");
+        showManagerScreen();
+        
+    } else if (userId === ADMIN_ID) {
+        showToast("تم العودة لشخصية الوكيل المعتمد 👨‍💻", "success");
+        applyRoleTheme('agent');
+        document.getElementById('welcome-msg').innerText = getSmartGreeting("الوكيل وليد 👨‍💻");
+        
+        setTimeout(() => {
+            try {
+                showAgentScreen();
+            } catch(e) {
+                console.error("Error in showAgentScreen:", e);
+                document.getElementById('agent-main-screen').style.display = 'block';
+                let bottomNav = document.getElementById('agent-bottom-nav');
+                if(bottomNav) bottomNav.style.display = 'flex';
+                if (typeof loadAgentStats === "function") loadAgentStats();
+                if (typeof renderAgentQuickCards === "function") renderAgentQuickCards();
+            }
+        }, 200);
+        
+    } else if (userId > 0) {
+        showToast("تم العودة للحساب الأصلي", "success");
+        loadUserData(userId);
     }
 }
 
@@ -12025,16 +12212,16 @@ function applySubAgentPermissions() {
             perms = payload.perms || {};
         }
     } catch(e) {}
-
+    
     if (userRole !== 'sub_agent') return;
-
+    
     const setVisible = (selector, isVisible) => {
         document.querySelectorAll(selector).forEach(el => {
             if (el) el.style.display = isVisible ? '' : 'none';
         });
     };
-
-    // 1. العمى المالي الشامل (إخفاء الأرباح، الكاش، ومبيعات الفترة)
+    
+    // 🌟 1. العمى المالي الشامل (إخفاء الأرباح والكاش والمبيعات)
     if (perms.view_profits !== true) {
         let profitBoxes = [
             'agent-cards-cash', 'agent-telecom-cash', 'agent-inventory-value',
@@ -12046,21 +12233,17 @@ function applySubAgentPermissions() {
             let el = document.getElementById(id);
             if (el) el.innerHTML = "<span style='font-size:20px; color:#aaa; font-weight:bold;'>***</span>";
         });
-        
-        // إخفاء قسم الأداء الشهري وزر الكروت المباعة
         let monthlyHeader = document.querySelector('h4 i.fa-calendar-alt')?.parentElement;
         if (monthlyHeader) monthlyHeader.style.display = 'none';
         setVisible('button[onclick*="showCategorySalesDetails"]', false);
         setVisible('button[onclick*="viewAgentWallet"]', false);
         setVisible('button[onclick*="payManager"]', false);
-        
-        // 🔒 إلغاء تأثير القلب (Flip) لكي لا يرى التفاصيل عند لمس المربع
         document.querySelectorAll('.flip-container').forEach(c => {
             c.style.pointerEvents = 'none';
         });
     }
-
-    // 2. إخفاء ديون السوق وكاش البقالات
+    
+    // 🌟 2. إخفاء ديون السوق وكاش البقالات
     if (perms.view_debt !== true) {
         let el = document.getElementById('agent-market-debt');
         if (el) el.innerHTML = "<span style='font-size:20px; color:#aaa; font-weight:bold;'>***</span>";
@@ -12070,67 +12253,64 @@ function applySubAgentPermissions() {
             readyCash.parentElement.onclick = () => showToast("⛔ غير مصرح لك بعرض تفاصيل كاش البقالات", "warning");
         }
     }
-
-    // 3. قسم الخدمات الإلكترونية (شحن فوري وباقات)
+    
+    // 🌟 3. قسم الخدمات الإلكترونية (شحن فوري وباقات)
     setVisible('button[onclick*="telecomApp.showDashboard"]', perms.telecom === true);
-
-    // 4. العمليات الميدانية
-    setVisible('button[onclick*="agent-give-screen"]', perms.cards_sell !== false);
-    setVisible('button[onclick*="agentQuickSale"]', perms.quick_sale === true); 
+    
+    // 🌟 4. العمليات الميدانية - إصلاح شامل ومتسق
+    setVisible('button[onclick*="agent-give-screen"]', perms.cards_sell === true);
+    setVisible('button[onclick*="agentQuickSale"]', perms.quick_sale === true);
     setVisible('button[onclick*="startTransferWizard"]', perms.transfer === true);
     setVisible('button[onclick*="startReturnWizard"]', perms.returns === true);
     setVisible('button[onclick*="viewSupportTickets"]', perms.returns === true);
-    setVisible('button[onclick*="startAiDailyEntry"]', false); 
-    setVisible('button[onclick*="agentReceiveCards"], button[onclick*="agentReceiveECards"]', perms.receive_shipment === true);
+    setVisible('button[onclick*="startAiDailyEntry"]', false); // مخفي دائماً عن المندوب
+    setVisible('button[onclick*="agentReceiveCards"]', perms.receive_shipment === true);
+    setVisible('button[onclick*="agentReceiveECards"]', perms.receive_shipment === true);
     setVisible('button[onclick*="viewPendingOrders"]', perms.pending_orders === true);
     setVisible('button[onclick*="agentGhostMode"]', perms.ghost_mode === true);
-
-    // 5. شريط التنقل السفلي
+    
+    // 🌟 5. شريط التنقل السفلي
     let navItems = document.querySelectorAll('#agent-bottom-nav .nav-item');
     if (navItems.length >= 5) {
-        navItems[2].style.display = (perms.collect_debt || perms.add_expense || perms.view_cash) ? '' : 'none'; // المالية
-        navItems[3].style.display = perms.reports ? '' : 'none'; // التقارير
+        navItems[2].style.display = (perms.collect_debt === true || perms.add_expense === true || perms.view_cash === true) ? '' : 'none';
+        navItems[3].style.display = perms.reports === true ? '' : 'none';
         navItems[4].style.display = 'none'; // الإعدادات مخفية دائماً عن المندوب
     }
-
-    // 6. أزرار قسم المالية
-    setVisible('button[onclick*="collectDebt"]', perms.collect_debt !== false);
+    
+    // 🌟 6. أزرار قسم المالية
+    setVisible('button[onclick*="collectDebt"]', perms.collect_debt === true);
     setVisible('button[onclick*="addExpense"]', perms.add_expense === true);
     setVisible('button[onclick*="viewAvailableCash"]', perms.view_cash === true);
-
-    // 🚨 7. إخفاء دفتر الديون الشخصية عن المندوب نهائياً (بالـ id وبالنص احتياطاً + إغلاق المودال إن كان مفتوحاً)
+    
+    // 🌟 7. إخفاء دفتر الديون الشخصية عن المندوب نهائياً
     let personalDebtBtn = document.getElementById('agent-personal-debt-btn');
     if (personalDebtBtn) personalDebtBtn.style.display = 'none';
     setVisible('button[onclick*="openAgentPersonalDebtModal"]', false);
     let personalDebtModal = document.getElementById('agentPersonalDebtModal');
     if (personalDebtModal) personalDebtModal.style.display = 'none';
-
-    // 8. 🛵 زر الرحلات الميدانية (يظهر للمندوب دائماً)
+    
+    // 🌟 8. زر الرحلات الميدانية (يظهر للمندوب دائماً)
     let tripsBtn = document.getElementById('sub-agent-trips-btn');
     if (tripsBtn) tripsBtn.style.display = 'flex';
     
-    // 🛵 إخفاء مركز إدارة المناديب بالكامل عن المندوب
+    // 🌟 9. إخفاء مركز إدارة المناديب بالكامل عن المندوب
     let subAgentsHub = document.getElementById('sub-agents-hub');
     if (subAgentsHub) subAgentsHub.style.display = 'none';
-
-    // 9. 🛵 الصلاحيات الجديدة للمندوب
-    // فتح رحلة بنفسه
+    
+    // 🌟 10. الصلاحيات الجديدة للمندوب
     let createTripBtn = document.getElementById('sub-agent-create-trip-btn');
     if (createTripBtn) {
         createTripBtn.style.display = perms.create_trips_self === true ? 'flex' : 'none';
     }
-    // عرض كل البقالات
+    
     let allClientsBtn = document.getElementById('sub-agent-all-clients-btn');
     if (allClientsBtn) {
         allClientsBtn.style.display = perms.view_all_clients === true ? 'flex' : 'none';
     }
-    // عرض تفاصيل الديون
-    if (perms.view_all_debts !== true) {
-        let debtsBtn = document.getElementById('sub-agent-all-debts-btn');
-        if (debtsBtn) debtsBtn.style.display = 'none';
-    } else {
-        let debtsBtn = document.getElementById('sub-agent-all-debts-btn');
-        if (debtsBtn) debtsBtn.style.display = 'flex';
+    
+    let debtsBtn = document.getElementById('sub-agent-all-debts-btn');
+    if (debtsBtn) {
+        debtsBtn.style.display = perms.view_all_debts === true ? 'flex' : 'none';
     }
 }
 
