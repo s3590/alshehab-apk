@@ -9403,6 +9403,8 @@ async function activateGhostMode(directTargetId = null) {
         document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
         let agentNav = document.getElementById('agent-bottom-nav');
         if(agentNav) agentNav.style.display = 'none';
+        let clientDock = document.getElementById('client-floating-dock');
+        if(clientDock) clientDock.style.display = 'none';
         
         if (targetId === "0") {
             document.getElementById('visitor-screen').style.display = 'block';
@@ -9635,6 +9637,8 @@ function _createExitGhostButton() {
     exitGhostBtn.onclick = exitGhostMode;
     document.body.appendChild(exitGhostBtn);
 }
+
+
 
  function exitGhostMode() {
     if (!originalManagerId) {
@@ -12203,17 +12207,19 @@ async function subAgentCompleteTrip(tripId) {
 
     // 🌟 دالة تطبيق الصلاحيات الشاملة للمندوب وحجب الأقسام غير المصرح بها 🌟
 function applySubAgentPermissions() {
+    // 🌟 الحل الجذري: قراءة الصلاحيات من localStorage (التي حفظناها في activateGhostMode)
     let perms = {};
-    let userRole = localStorage.getItem('user_role');
     try {
-        let token = localStorage.getItem('auth_token');
-        if (token) {
-            let payload = JSON.parse(atob(token.split('.')[1]));
-            perms = payload.perms || {};
+        let storedPerms = localStorage.getItem('cashier_perms');
+        if (storedPerms) {
+            perms = JSON.parse(storedPerms);
         }
     } catch(e) {}
     
+    let userRole = localStorage.getItem('user_role');
     if (userRole !== 'sub_agent') return;
+    
+    console.log("🔍 [Permissions] الصلاحيات المحملة:", perms);
     
     const setVisible = (selector, isVisible) => {
         document.querySelectorAll(selector).forEach(el => {
@@ -12221,7 +12227,7 @@ function applySubAgentPermissions() {
         });
     };
     
-    // 🌟 1. العمى المالي الشامل (إخفاء الأرباح والكاش والمبيعات)
+    // 1. العمى المالي الشامل
     if (perms.view_profits !== true) {
         let profitBoxes = [
             'agent-cards-cash', 'agent-telecom-cash', 'agent-inventory-value',
@@ -12243,7 +12249,7 @@ function applySubAgentPermissions() {
         });
     }
     
-    // 🌟 2. إخفاء ديون السوق وكاش البقالات
+    // 2. إخفاء ديون السوق وكاش البقالات
     if (perms.view_debt !== true) {
         let el = document.getElementById('agent-market-debt');
         if (el) el.innerHTML = "<span style='font-size:20px; color:#aaa; font-weight:bold;'>***</span>";
@@ -12254,50 +12260,50 @@ function applySubAgentPermissions() {
         }
     }
     
-    // 🌟 3. قسم الخدمات الإلكترونية (شحن فوري وباقات)
+    // 3. قسم الخدمات الإلكترونية
     setVisible('button[onclick*="telecomApp.showDashboard"]', perms.telecom === true);
     
-    // 🌟 4. العمليات الميدانية - إصلاح شامل ومتسق
+    // 4. العمليات الميدانية - 🌟 استخدام === true بدلاً من !== false
     setVisible('button[onclick*="agent-give-screen"]', perms.cards_sell === true);
     setVisible('button[onclick*="agentQuickSale"]', perms.quick_sale === true);
     setVisible('button[onclick*="startTransferWizard"]', perms.transfer === true);
     setVisible('button[onclick*="startReturnWizard"]', perms.returns === true);
     setVisible('button[onclick*="viewSupportTickets"]', perms.returns === true);
-    setVisible('button[onclick*="startAiDailyEntry"]', false); // مخفي دائماً عن المندوب
+    setVisible('button[onclick*="startAiDailyEntry"]', false);
     setVisible('button[onclick*="agentReceiveCards"]', perms.receive_shipment === true);
     setVisible('button[onclick*="agentReceiveECards"]', perms.receive_shipment === true);
     setVisible('button[onclick*="viewPendingOrders"]', perms.pending_orders === true);
     setVisible('button[onclick*="agentGhostMode"]', perms.ghost_mode === true);
     
-    // 🌟 5. شريط التنقل السفلي
+    // 5. شريط التنقل السفلي
     let navItems = document.querySelectorAll('#agent-bottom-nav .nav-item');
     if (navItems.length >= 5) {
         navItems[2].style.display = (perms.collect_debt === true || perms.add_expense === true || perms.view_cash === true) ? '' : 'none';
         navItems[3].style.display = perms.reports === true ? '' : 'none';
-        navItems[4].style.display = 'none'; // الإعدادات مخفية دائماً عن المندوب
+        navItems[4].style.display = 'none';
     }
     
-    // 🌟 6. أزرار قسم المالية
+    // 6. أزرار قسم المالية
     setVisible('button[onclick*="collectDebt"]', perms.collect_debt === true);
     setVisible('button[onclick*="addExpense"]', perms.add_expense === true);
     setVisible('button[onclick*="viewAvailableCash"]', perms.view_cash === true);
     
-    // 🌟 7. إخفاء دفتر الديون الشخصية عن المندوب نهائياً
+    // 7. إخفاء دفتر الديون الشخصية
     let personalDebtBtn = document.getElementById('agent-personal-debt-btn');
     if (personalDebtBtn) personalDebtBtn.style.display = 'none';
     setVisible('button[onclick*="openAgentPersonalDebtModal"]', false);
     let personalDebtModal = document.getElementById('agentPersonalDebtModal');
     if (personalDebtModal) personalDebtModal.style.display = 'none';
     
-    // 🌟 8. زر الرحلات الميدانية (يظهر للمندوب دائماً)
+    // 8. زر الرحلات الميدانية (يظهر للمندوب دائماً)
     let tripsBtn = document.getElementById('sub-agent-trips-btn');
     if (tripsBtn) tripsBtn.style.display = 'flex';
     
-    // 🌟 9. إخفاء مركز إدارة المناديب بالكامل عن المندوب
+    // 9. إخفاء مركز إدارة المناديب
     let subAgentsHub = document.getElementById('sub-agents-hub');
     if (subAgentsHub) subAgentsHub.style.display = 'none';
     
-    // 🌟 10. الصلاحيات الجديدة للمندوب
+    // 10. الصلاحيات الجديدة للمندوب
     let createTripBtn = document.getElementById('sub-agent-create-trip-btn');
     if (createTripBtn) {
         createTripBtn.style.display = perms.create_trips_self === true ? 'flex' : 'none';
@@ -17362,6 +17368,268 @@ async function confirmTripCash(tripId) {
         showToast(res.message || "حدث خطأ", "error");
     }
 }
+</script>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 🛠️ إصلاح جذري: الخروج من تخفي المندوب يعيد شاشة الوكيل كاملة 100% -->
+<!-- (استبدال آمن للدوال المعطوبة — يُلصق قبل </body> بعد كل السكربتات) -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<script>
+(function() {
+if (window.__ghostExitFixV2) return; // منع التكرار لو لُصق البلوك مرتين
+window.__ghostExitFixV2 = true;
+
+const __origActivateGhost = window.activateGhostMode;
+const __origApplySubPerms = window.applySubAgentPermissions;
+
+// ─────────────────────────────────────────────────────────────
+// 1) هل نحن فعلاً في سياق مندوب؟ (مع علاج ذاتي للدور العالق)
+// ─────────────────────────────────────────────────────────────
+function __isSubAgentContext() {
+    const role = localStorage.getItem('user_role');
+    if (role !== 'sub_agent') return false;
+    const inGhost = (originalManagerId !== null && typeof userId !== 'undefined' && userId !== originalManagerId);
+    if (!inGhost && typeof userId !== 'undefined' && (userId === ADMIN_ID || userId === MANAGER_ID)) {
+        // 🚨 دور مندوب عالق من جلسة تخفي سابقة — نعالجه فوراً
+        localStorage.setItem('user_role', userId === ADMIN_ID ? 'agent' : 'manager');
+        return false;
+    }
+    return true;
+}
+
+// ─────────────────────────────────────────────────────────────
+// 2) استعادة كاملة لواجهة الوكيل (عكس كل تعديلات صلاحيات المندوب)
+// ─────────────────────────────────────────────────────────────
+let __statsTimer = null;
+function __refreshAgentStats() {
+    clearTimeout(__statsTimer);
+    __statsTimer = setTimeout(async () => {
+        try { if (typeof loadAgentStats === 'function') await loadAgentStats(); } catch(e) {}
+        // احترام قناع الخصوصية إن كان مفعلاً قبل التخفي
+        if (typeof balancesHidden !== 'undefined' && balancesHidden) {
+            const targets = Array.from(document.querySelectorAll('.stat-value'));
+            ['detail-mgr-inv','detail-agent-inv','detail-mgr-debt','detail-agent-debt'].forEach(id => {
+                const e = document.getElementById(id);
+                if (e && targets.indexOf(e) === -1) targets.push(e);
+            });
+            targets.forEach(el => {
+                if (el.innerText.trim() !== '********') {
+                    el.setAttribute('data-real-value', el.innerText);
+                    el.innerText = '********';
+                }
+            });
+        }
+    }, 60);
+}
+
+window.restoreAgentFullUI = function() {
+    const show = sel => document.querySelectorAll(sel).forEach(el => { el.style.display = ''; });
+    [
+        'button[onclick*="showCategorySalesDetails"]',
+        'button[onclick*="viewAgentWallet"]',
+        'button[onclick*="payManager"]',
+        'button[onclick*="telecomApp.showDashboard"]',
+        'button[onclick*="agent-give-screen"]',
+        'button[onclick*="agentQuickSale"]',
+        'button[onclick*="startTransferWizard"]',
+        'button[onclick*="startReturnWizard"]',
+        'button[onclick*="viewSupportTickets"]',
+        'button[onclick*="startAiDailyEntry"]',
+        'button[onclick*="agentReceiveCards"]',
+        'button[onclick*="agentReceiveECards"]',
+        'button[onclick*="viewPendingOrders"]',
+        'button[onclick*="agentGhostMode"]',
+        'button[onclick*="collectDebt"]',
+        'button[onclick*="addExpense"]',
+        'button[onclick*="viewAvailableCash"]',
+        'button[onclick*="openAgentPersonalDebtModal"]'
+    ].forEach(show);
+
+    // تبويبات الشريط السفلي (المالية / التقارير / الإعدادات)
+    const navItems = document.querySelectorAll('#agent-bottom-nav .nav-item');
+    if (navItems.length >= 5) { navItems[2].style.display = ''; navItems[3].style.display = ''; navItems[4].style.display = ''; }
+
+    // عنوان الأداء الشهري + تقليب الكروت
+    const mh = document.querySelector('h4 i.fa-calendar-alt');
+    if (mh && mh.parentElement) mh.parentElement.style.display = '';
+    document.querySelectorAll('.flip-container').forEach(c => { c.style.pointerEvents = ''; });
+
+    // دفتر الديون الشخصية (خاص بالوكيل)
+    const pdb = document.getElementById('agent-personal-debt-btn');
+    if (pdb) pdb.style.display = '';
+    const pdm = document.getElementById('agentPersonalDebtModal');
+    if (pdm) pdm.style.display = 'none';
+
+    // إخفاء أزرار المندوب الأربعة التي ظهرت بالخطأ
+    ['sub-agent-trips-btn','sub-agent-create-trip-btn','sub-agent-all-clients-btn','sub-agent-all-debts-btn'].forEach(id => {
+        const e = document.getElementById(id); if (e) e.style.display = 'none';
+    });
+
+    // إعادة مركز إدارة المناديب (خاص بالوكيل)
+    const hub = document.getElementById('sub-agents-hub');
+    if (hub) hub.style.display = 'block';
+
+    // إعادة زر تفاصيل الكاش الجاهز لوظيفته الأصلية
+    const ready = document.getElementById('agent-ready-cash');
+    if (ready && ready.parentElement) ready.parentElement.onclick = function(){ showReadyCashDetails(); };
+
+    // إزالة أقنعة *** وجلب الأرقام الحقيقية
+    __refreshAgentStats();
+};
+
+// ─────────────────────────────────────────────────────────────
+// 3)在进入 التخفي: لقطة حالة موثوقة حتى لو كان user_role فارغاً
+// ─────────────────────────────────────────────────────────────
+window.activateGhostMode = async function(directTargetId = null) {
+    const preUserId = userId;
+    const preRole = localStorage.getItem('user_role')
+        || (preUserId === ADMIN_ID ? 'agent' : preUserId === MANAGER_ID ? 'manager' : 'client');
+    const prePerms = localStorage.getItem('cashier_perms');
+    const preToken = localStorage.getItem('auth_token');
+
+    await __origActivateGhost(directTargetId);
+
+    if (originalManagerId !== null) {
+        window._originalUserRole = preRole;      // ✅ لا يبقى null أبداً
+        window._originalPerms = prePerms;
+        window._originalAuthToken = preToken;
+        window.__ghostSnapshot = { role: preRole, perms: prePerms, token: preToken, userId: preUserId };
+    }
+};
+
+// ─────────────────────────────────────────────────────────────
+// 4) الخروج من التخفي: استعادة الدور + الواجهة كاملة بلا اختلاط
+// ─────────────────────────────────────────────────────────────
+window.exitGhostMode = function() {
+    if (!originalManagerId) { showToast("لا يوجد حساب أصلي للعودة إليه", "error"); return; }
+    const snap = window.__ghostSnapshot || {};
+
+    userId = originalManagerId;
+    originalManagerId = null;
+    isReadOnlyMode = false;
+
+    // ✅ استعادة الدور دائماً (وكيل / مدير) — لا يُترك sub_agent عالقاً
+    const restoredRole = window._originalUserRole || snap.role
+        || (userId === ADMIN_ID ? 'agent' : userId === MANAGER_ID ? 'manager' : 'client');
+    localStorage.setItem('user_role', restoredRole);
+    delete window._originalUserRole;
+
+    const perms = window._originalPerms || snap.perms;
+    if (perms) localStorage.setItem('cashier_perms', perms);
+    else localStorage.removeItem('cashier_perms');
+    delete window._originalPerms;
+
+    const tok = window._originalAuthToken || snap.token;
+    if (tok) localStorage.setItem('auth_token', tok);
+    delete window._originalAuthToken;
+    window.__ghostSnapshot = null;
+
+    const btn = document.getElementById('exit-ghost-btn');
+    if (btn) btn.remove();
+    playSound('click');
+
+    document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+    ['telecom-dashboard','physical-app-container','telecom-client-bottom-nav',
+     'client-floating-dock','agent-bottom-nav','telecom-bottom-nav'].forEach(id => {
+        const e = document.getElementById(id); if (e) e.style.display = 'none';
+    });
+
+    if (userId === MANAGER_ID) {
+        showToast("تم العودة لشخصية المدير العام 👑", "success");
+        applyRoleTheme('manager');
+        document.getElementById('welcome-msg').innerText = getSmartGreeting("المدير . رهيب 👑");
+        showManagerScreen();
+    } else if (userId === ADMIN_ID) {
+        showToast("تم العودة لشخصية الوكيل المعتمد 👨‍💻", "success");
+        applyRoleTheme('agent');
+        document.getElementById('welcome-msg').innerText = getSmartGreeting("الوكيل وليد 👨‍💻");
+        restoreAgentFullUI();   // ✅ عكس كل تعديلات المندوب قبل العرض
+        showAgentScreen();
+        if (typeof fetchAgentDailyProfit === 'function') fetchAgentDailyProfit();
+        if (typeof fetchLiveActivity === 'function') fetchLiveActivity();
+        if (typeof renderAgentQuickCards === 'function') renderAgentQuickCards();
+    } else if (userId > 0) {
+        showToast("تم العودة للحساب الأصلي", "success");
+        loadUserData(userId);
+    }
+};
+
+// ─────────────────────────────────────────────────────────────
+// 5) شاشة الوكيل: تحديد الدور بدقة (تخفي فعلي ≠ دور عالق)
+// ─────────────────────────────────────────────────────────────
+window.showAgentScreen = function() {
+    document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+    ['telecom-dashboard','physical-app-container','client-floating-dock'].forEach(id => {
+        const e = document.getElementById(id); if (e) e.style.display = 'none';
+    });
+    document.getElementById('agent-main-screen').style.display = 'block';
+    const bottomNav = document.getElementById('agent-bottom-nav');
+    if (bottomNav) bottomNav.style.display = 'flex';
+
+    const inGhost = (originalManagerId !== null && typeof userId !== 'undefined' && userId !== originalManagerId);
+    let effectiveRole;
+    if (inGhost) {
+        effectiveRole = localStorage.getItem('user_role') || 'sub_agent';
+    } else if (typeof userId !== 'undefined' && userId === ADMIN_ID) {
+        effectiveRole = 'agent';
+        if (localStorage.getItem('user_role') === 'sub_agent') localStorage.setItem('user_role', 'agent'); // علاج ذاتي
+    } else {
+        effectiveRole = localStorage.getItem('user_role') || 'agent';
+    }
+
+    const hub = document.getElementById('sub-agents-hub');
+    if (hub) hub.style.display = (effectiveRole !== 'sub_agent') ? 'block' : 'none';
+
+    if (effectiveRole === 'sub_agent') {
+        applySubAgentPermissions();
+    } else {
+        restoreAgentFullUI(); // ✅ تنظيف أي بقايا صلاحيات مندوب
+    }
+
+    try {
+        __refreshAgentStats();
+        if (typeof renderAgentQuickCards === 'function') renderAgentQuickCards();
+    } catch(e) { console.error("Error in showAgentScreen:", e); }
+
+    if (typeof window.executePendingDeepLink === 'function') {
+        setTimeout(() => window.executePendingDeepLink(), 300);
+    }
+};
+
+// ─────────────────────────────────────────────────────────────
+// 6) التنقل السفلي: لا يعيد فرض صلاحيات المندوب على الوكيل أبداً
+// ─────────────────────────────────────────────────────────────
+window.switchAgentTab = function(screenId, btnElement) {
+    playSound('click');
+    if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+    document.querySelectorAll('.screen-section').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('#agent-bottom-nav .nav-item').forEach(btn => btn.classList.remove('active'));
+    const target = document.getElementById(screenId);
+    if (target) { target.style.display = 'block'; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (btnElement) btnElement.classList.add('active');
+    if (__isSubAgentContext()) applySubAgentPermissions();
+};
+
+// ─────────────────────────────────────────────────────────────
+// 7) حارس الصلاحيات: يرفض العمل في سياق غير مندوب + مزامنة JWT
+// ─────────────────────────────────────────────────────────────
+window.applySubAgentPermissions = function() {
+    if (!__isSubAgentContext()) { restoreAgentFullUI(); return; }
+    // مندوب حقيقي بلا cashier_perms؟ نقرأ صلاحياته من التوكن بدل حجب كل شيء
+    if (!localStorage.getItem('cashier_perms')) {
+        try {
+            const t = localStorage.getItem('auth_token');
+            if (t) {
+                const p = JSON.parse(atob(t.split('.')[1])).perms || {};
+                localStorage.setItem('cashier_perms', JSON.stringify(p));
+            }
+        } catch(e) {}
+    }
+    __origApplySubPerms();
+};
+
+console.log("✅ [Ghost Fix V2] تم تحميل إصلاح الخروج من التخفي — شاشة الوكيل تُستعاد كاملة.");
+})();
 </script>
 </body>
 </html>
